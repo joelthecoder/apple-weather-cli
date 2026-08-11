@@ -487,7 +487,10 @@ public struct CodedValue: Codable, Sendable {
 }
 
 extension RichWeatherDocument {
-    public func includingPreciseLocation(_ precise: PreciseLocation) -> RichWeatherDocument {
+    public func includingPreciseLocation(
+        _ precise: PreciseLocation,
+        includeAddress: Bool = true
+    ) -> RichWeatherDocument {
         guard
             let match = locations.indices.min(by: {
                 locations[$0].location.distanceSquared(to: precise)
@@ -500,7 +503,7 @@ extension RichWeatherDocument {
             let updatedLocation = RichLocation(
                 name: location.name,
                 secondaryName: location.secondaryName,
-                formattedAddress: index == match ? precise.formattedAddress : nil,
+                formattedAddress: index == match && includeAddress ? precise.formattedAddress : nil,
                 countryCode: location.countryCode,
                 timeZone: location.timeZone,
                 latitude: location.latitude,

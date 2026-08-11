@@ -33,7 +33,7 @@ struct WeatherLiveClientTests {
         #expect(runner.executable == nil)
     }
 
-    @Test("Runs the bundled script through xcrun swift with coordinates")
+    @Test("Runs the bundled script through xcrun swift with requested coordinates")
     func signedHostArguments() {
         let runner = LiveRecordingRunner(
             result: CommandResult(
@@ -44,11 +44,14 @@ struct WeatherLiveClientTests {
         )
 
         #expect(throws: WeatherLiveClient<LiveRecordingRunner>.LiveError.self) {
-            _ = try WeatherLiveClient(runner: runner).refresh([place])
+            _ = try WeatherLiveClient(runner: runner).refresh(
+                [place],
+                at: [(46.230, -80.670)]
+            )
         }
         #expect(runner.executable?.path == "/usr/bin/xcrun")
         #expect(runner.arguments.first == "swift")
-        #expect(runner.arguments.suffix(2) == ["46.123", "-80.568"])
+        #expect(runner.arguments.suffix(2) == ["46.23", "-80.67"])
         #expect(!runner.arguments.contains("open"))
         #expect(!runner.arguments.contains("weather://"))
     }

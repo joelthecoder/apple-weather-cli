@@ -36,8 +36,8 @@ public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
         self.runner = runner
     }
 
-    public func locate(appURL: URL? = nil) throws -> PreciseLocation {
-        try request(arguments: [], appURL: appURL)
+    public func locate(includeAddress: Bool = true, appURL: URL? = nil) throws -> PreciseLocation {
+        try request(arguments: includeAddress ? [] : ["--no-geocode"], appURL: appURL)
     }
 
     public func reverseGeocode(

@@ -24,17 +24,26 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
         self.runner = runner
     }
 
-    public func refresh(_ cached: [RichLocationWeather]) throws -> [RichLocationWeather] {
+    public func refresh(
+        _ cached: [RichLocationWeather],
+        at coordinates: [(latitude: Double, longitude: Double)]? = nil
+    ) throws -> [RichLocationWeather] {
         guard !cached.isEmpty else { return [] }
         guard let helper = Bundle.module.url(forResource: "live-weather", withExtension: "swift")
         else { throw LiveError.helperMissing }
 
-        let coordinates = cached.flatMap {
-            [String($0.location.latitude), String($0.location.longitude)]
+        let requestCoordinates =
+            coordinates
+            ?? cached.map {
+                (latitude: $0.location.latitude, longitude: $0.location.longitude)
+            }
+        guard requestCoordinates.count == cached.count else { throw LiveError.incompleteResponse }
+        let arguments = requestCoordinates.flatMap {
+            [String($0.latitude), String($0.longitude)]
         }
         let result = try runner.run(
             executable: URL(fileURLWithPath: "/usr/bin/xcrun"),
-            arguments: ["swift", helper.path] + coordinates
+            arguments: ["swift", helper.path] + arguments
         )
         guard result.status == 0 else {
             let detail = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -61,22 +70,34 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
                 formattedAddress: fallback.location.formattedAddress,
                 countryCode: fallback.location.countryCode,
                 timeZone: fallback.location.timeZone,
-                latitude: envelope.latitude,
-                longitude: envelope.longitude,
+                latitude: fallback.location.latitude,
+                longitude: fallback.location.longitude,
                 isCurrentLocation: fallback.location.isCurrentLocation
             ),
             fetchedAt: currentMetadata.date,
             expiresAt: currentMetadata.expirationDate,
             datasetMetadata: RichDatasetMetadata(
-                airQuality: weather.airQuality.map { metadata($0.metadata) },
-                currentWeather: metadata(currentMetadata),
-                forecastDaily: metadata(weather.dailyForecast.metadata),
-                forecastHourly: metadata(weather.hourlyForecast.metadata),
-                forecastNextHour: weather.minuteForecast.map { metadata($0.metadata) },
+                airQuality: weather.airQuality.map {
+                    metadata($0.metadata, location: fallback.location)
+                },
+                currentWeather: metadata(currentMetadata, location: fallback.location),
+                forecastDaily: metadata(
+                    weather.dailyForecast.metadata, location: fallback.location),
+                forecastHourly: metadata(
+                    weather.hourlyForecast.metadata, location: fallback.location),
+                forecastNextHour: weather.minuteForecast.map {
+                    metadata($0.metadata, location: fallback.location)
+                },
                 news: fallback.datasetMetadata.news,
-                weatherAlerts: weather.weatherAlerts?.first.map { metadata($0.metadata) },
-                weatherChanges: weather.weatherChanges.map { metadata($0.metadata) },
-                historicalComparisons: envelope.historicalComparisons.map { metadata($0.metadata) },
+                weatherAlerts: weather.weatherAlerts?.first.map {
+                    metadata($0.metadata, location: fallback.location)
+                },
+                weatherChanges: weather.weatherChanges.map {
+                    metadata($0.metadata, location: fallback.location)
+                },
+                historicalComparisons: envelope.historicalComparisons.map {
+                    metadata($0.metadata, location: fallback.location)
+                },
                 locationInfo: fallback.datasetMetadata.locationInfo
             ),
             current: current(weather.currentWeather),
@@ -393,13 +414,13 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
         )
     }
 
-    private func metadata(_ value: WKMetadata) -> RichWeatherMetadata {
+    private func metadata(_ value: WKMetadata, location: RichLocation) -> RichWeatherMetadata {
         RichWeatherMetadata(
             attributionURL: nil,
             expiresAt: value.expirationDate,
             language: nil,
-            latitude: value.latitude,
-            longitude: value.longitude,
+            latitude: location.latitude,
+            longitude: location.longitude,
             providerLogo: nil,
             providerName: "Apple Weather",
             readAt: value.date,

@@ -144,7 +144,7 @@ These are compact, semantic condition icons—not the full-screen animated scene
 - Apple's built-in Weather app, opened at least once so its local cache exists.
 - Xcode or Xcode Command Line Tools providing Apple's signed `xcrun swift` host.
 - Network access for live requests; `--cached` is offline and does not launch Weather.app.
-- Location Services permission for **apple-weather-cli** only when `location`, `current --locate`, or `all --include-precise-location` is used.
+- Location Services permission for **apple-weather-cli**. `current` uses it to select the actual current place by default; `--no-locate` disables that lookup.
 - Shortcuts is optional and used only by `forecast` and `at` for uncached searches.
 
 Weather's local storage is an undocumented implementation detail and can change in a macOS update. The CLI reports `isPrivateImplementation: true` in every rich response instead of pretending this is a public contract.
@@ -224,6 +224,7 @@ apple-weather show Vancouver
 
 # Explicit current-location views
 apple-weather current
+apple-weather current --no-locate # skip Location Services and use the first cached place
 apple-weather current --format text --units auto
 apple-weather current --format text --units metric
 apple-weather current --format text --units imperial
@@ -284,7 +285,7 @@ apple-weather current --units imperial # force °F and mph
 
 Machine JSON remains canonical SI with unit-bearing names such as `temperatureCelsius` and `windSpeedMetersPerSecond`, so a display flag can never silently change a property's meaning.
 
-Precise location is opt-in because it can expose a street address. Without that flag, the CLI only returns Weather's rounded forecast coordinates. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
+`current` requests a coordinate from Location Services by default so it cannot accidentally select the first unrelated cache row. That coordinate is used for the live request but is not emitted: JSON keeps the matched Weather place's rounded coordinate and omits the street address. `location` and `all --include-precise-location` are the explicit address-bearing commands. `--no-locate` disables current-place detection. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
 
 ## Live refresh and saved places
 

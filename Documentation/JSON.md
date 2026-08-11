@@ -14,6 +14,8 @@ Dates are ISO 8601 UTC strings. Optional values are omitted when Apple does not 
 
 Commands request live native WeatherKit data by default without opening Weather.app. Use `--cached` for an immediate offline read. `source.refresh.requestedAt` and `completedAt` provide before/after timestamps; live data reports `outcome: "updated"` and cache-only data reports `"skipped"`.
 
+`current` uses Location Services by default to avoid treating the first saved/cache row as the current place. The exact coordinate is used transiently for selection and the live request; output retains the matched rounded Weather coordinate and omits the address. Use `--no-locate` to disable that lookup.
+
 ## Command shapes
 
 | Command | JSON shape | Intended use |

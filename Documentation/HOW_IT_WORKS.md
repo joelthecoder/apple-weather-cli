@@ -116,15 +116,16 @@ Why the signed host? A plain ad-hoc CLI reaches `com.apple.weatherkit.authservic
 
 ## 4. Location and uncached places
 
-The cache contains rounded forecast coordinates. Exact current location is deliberately opt-in:
+The cache contains rounded forecast coordinates but does not reliably identify which row is current. `current` therefore asks Core Location for a coordinate by default, uses it to select the nearest cached identity and perform the live request, then keeps the precise coordinate and address out of its JSON:
 
 ```bash
 apple-weather location
-apple-weather current --locate
+apple-weather current
+apple-weather current --no-locate
 apple-weather all --include-precise-location
 ```
 
-Those commands launch the ad-hoc-signed `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. The helper requests one location, reverse-geocodes it, writes a temporary JSON response, and exits.
+Those commands launch the ad-hoc-signed `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. For `current`, the helper skips reverse geocoding and returns only a coordinate; the CLI uses it transiently and emits the matched rounded Weather coordinate. The explicit `location` and `all --include-precise-location` paths reverse-geocode and may return an address.
 
 The live service itself accepts coordinates, but the current `at` and `forecast` compatibility commands still use the optional Shortcuts bridge and return the smaller schema-1 search result. Cache-backed `current`, `show`, and `all` use the signed-host WeatherKit path and return schema v4.
 

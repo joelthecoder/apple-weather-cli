@@ -20,7 +20,12 @@ struct LocationHelper {
             } else {
                 location = try await Locator().location()
             }
-            let placemark = try await CLGeocoder().reverseGeocodeLocation(location).first
+            let placemark: CLPlacemark?
+            if CommandLine.arguments.contains("--no-geocode") {
+                placemark = nil
+            } else {
+                placemark = try await CLGeocoder().reverseGeocodeLocation(location).first
+            }
             response = Response(
                 location: Location(location: location, placemark: placemark), error: nil)
         } catch {

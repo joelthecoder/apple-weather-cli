@@ -110,6 +110,17 @@ private final class LocationResponseRunner: CommandRunning, @unchecked Sendable 
 
 @Suite("Coordinate reverse geocoding")
 struct CoordinateGeocodingTests {
+    @Test("Current-place selection can skip reverse geocoding")
+    func locationOnlyArguments() throws {
+        let runner = LocationResponseRunner()
+        _ = try PreciseLocationClient(runner: runner).locate(
+            includeAddress: false,
+            appURL: URL(fileURLWithPath: "/tmp/FakeLocation.app")
+        )
+
+        #expect(runner.arguments.contains("--no-geocode"))
+    }
+
     @Test("Passes arbitrary coordinates to the helper app")
     func reverseGeocodeArguments() throws {
         let runner = LocationResponseRunner()

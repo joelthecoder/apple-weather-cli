@@ -151,10 +151,16 @@ struct WeatherCacheDecoderTests {
         )
 
         let enriched = RichWeatherDocument(locations: places).includingPreciseLocation(precise)
+        let privateSelection = RichWeatherDocument(locations: places).includingPreciseLocation(
+            precise,
+            includeAddress: false
+        )
 
         #expect(enriched.locations[0].location.isCurrentLocation == true)
         #expect(enriched.locations[0].location.formattedAddress == precise.formattedAddress)
         #expect(enriched.locations[1].location.isCurrentLocation == false)
+        #expect(privateSelection.locations[0].location.isCurrentLocation == true)
+        #expect(privateSelection.locations[0].location.formattedAddress == nil)
     }
 
     private func place(name: String, latitude: Double, longitude: Double) -> RichLocationWeather {

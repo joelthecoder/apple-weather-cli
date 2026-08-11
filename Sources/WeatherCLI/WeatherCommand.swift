@@ -28,7 +28,7 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.7.1",
+        version: "0.7.2",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -124,17 +124,29 @@ extension WeatherCommand {
 
         @OptionGroup var options: DetailOptions
 
-        @Flag(name: .long, help: "Use Location Services to identify the current cached place.")
-        var locate = false
+        @Flag(
+            name: .long,
+            inversion: .prefixedNo,
+            help: "Use Location Services to select and refresh the current place."
+        )
+        var locate = true
 
         mutating func run() throws {
             var document = try loadCachedWeather(options.cache)
+            var requestCoordinates: [(latitude: Double, longitude: Double)]?
             if locate {
-                let precise = try PreciseLocationClient(runner: ProcessRunner()).locate()
-                document = document.includingPreciseLocation(precise)
+                let precise = try PreciseLocationClient(runner: ProcessRunner()).locate(
+                    includeAddress: false)
+                document = document.includingPreciseLocation(precise, includeAddress: false)
+                requestCoordinates = [(precise.latitude, precise.longitude)]
             }
             let selected = try selectWeather(in: document)
-            document = try refreshing([selected], from: document, options: options.cache)
+            document = try refreshing(
+                [selected],
+                from: document,
+                options: options.cache,
+                at: requestCoordinates
+            )
             guard let weather = document.locations.first else {
                 throw ValidationError("No weather location was selected.")
             }
@@ -423,13 +435,14 @@ private func loadCachedWeather(
 private func refreshing(
     _ locations: [RichLocationWeather],
     from cached: RichWeatherDocument,
-    options: WeatherCommand.CacheOptions
+    options: WeatherCommand.CacheOptions,
+    at coordinates: [(latitude: Double, longitude: Double)]? = nil
 ) throws -> RichWeatherDocument {
     guard !options.cached else {
         return RichWeatherDocument(refresh: cached.source.refresh, locations: locations)
     }
     let now = Date.now
-    let live = try WeatherLiveClient(runner: ProcessRunner()).refresh(locations)
+    let live = try WeatherLiveClient(runner: ProcessRunner()).refresh(locations, at: coordinates)
     return RichWeatherDocument(
         refresh: RichWeatherRefresh(requestedAt: now, outcome: .updated),
         transport: "WeatherKit live service + Weather.app local cache",
