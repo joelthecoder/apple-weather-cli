@@ -50,7 +50,7 @@ At runtime the CLI:
 
 1. opens Weather's CFURL SQLite database read-only and selects the newest valid binary response for each coordinate;
 2. follows FlatBuffer root, vtable, indirect table, string, and vector offsets with bounds checks before every read;
-3. maps verified field slots into typed Swift models for current, hourly, daily, next-hour, alert, air-quality, location, and cache metadata;
+3. maps verified field slots into typed Swift models for current, hourly, daily/day-part, next-hour, alert, air-quality, news, trend, history, location, and provider metadata;
 4. preserves numeric enum values alongside normalized names so unknown future values remain detectable;
 5. projects the full decoded model into bounded, versioned JSON for terminals, scripts, agents, and MCP tools.
 
@@ -64,7 +64,8 @@ Plain `apple-weather` shows the current cached place in a terminal and emits a c
 - hourly, 10-day, and next-hour precipitation forecasts;
 - severe-weather alerts, messages, sources, and detail links;
 - air-quality index and individual pollutants;
-- sunrise, sunset, moon data, wind, visibility, pressure, snowfall, and precipitation totals;
+- sunrise/twilight, moon data, wind, visibility, pressure, snowfall, precipitation totals, and precipitation-by-type ranges;
+- day-part forecasts, next-hour narratives, Weather news placements, forecast changes, and historical comparisons;
 - location names, coordinates, time zones, cache freshness, and refresh outcome;
 - native SF Symbol metadata and a portable emoji for every condition.
 
@@ -79,7 +80,7 @@ apple-weather --cached | jq '{
 }'
 ```
 
-The top-level `schemaVersion` is currently `3`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
+The top-level `schemaVersion` is currently `4`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
 
 ### Condition artwork
 
@@ -237,7 +238,7 @@ apple-weather at '48.857, 2.352' --format json --pretty
 apple-weather doctor
 
 # Machine-readable schema for MCP/tool generation and validation
-apple-weather schema > schema-v3.json
+apple-weather schema > schema-v4.json
 ```
 
 ### Selective JSON with `--include`
@@ -264,7 +265,7 @@ As a rough real-cache comparison, `current --include current` is about 0.7 KB, t
 
 `show Sunmere` can be ambiguous when Weather contains Current Location, Home, and a saved Sunmere. `locations` prints IDs such as `46.230,-80.670`; passing that ID selects exactly one record. `show --lat 49.260 --lon=-123.114` also selects the nearest cached coordinate. Use `at 'latitude, longitude'` for a coordinate not in the cache.
 
-For command-by-command response shapes, every JSON property, and LLM/MCP guidance, see [`Documentation/JSON.md`](Documentation/JSON.md). The same compact contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v3.json) or from `apple-weather schema`.
+For command-by-command response shapes, every JSON property, and LLM/MCP guidance, see [`Documentation/JSON.md`](Documentation/JSON.md). The same contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v4.json) or from `apple-weather schema`.
 
 Human-readable output uses the same portable condition emoji. `--units auto|metric|imperial` controls temperature and wind display; `auto` is the default and follows the Mac's Language & Region measurement system. The explicit overrides produce °C/km/h or °F/mph regardless of system settings. UK automatic formatting uses °C with mph.
 
@@ -312,7 +313,7 @@ apple-weather
 ├── hidden Weather refresh request
 ├── typed, read-only SQLite cache repository
 │   └── WeatherKit v2 FlatBuffer decoder
-├── schema-v3 Codable JSON models
+├── schema-v4 Codable JSON models
 ├── optional Core Location helper app
 └── optional Shortcuts bridge for arbitrary place search
 ```

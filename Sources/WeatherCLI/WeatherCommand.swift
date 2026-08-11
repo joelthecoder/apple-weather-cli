@@ -28,7 +28,7 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.6.0",
+        version: "0.7.0",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -341,12 +341,12 @@ extension WeatherCommand {
 
     struct Schema: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Print the bundled JSON Schema for schema-v3 command output."
+            abstract: "Print the bundled JSON Schema for schema-v4 command output."
         )
 
         mutating func run() throws {
             guard
-                let resource = Bundle.module.url(forResource: "schema-v3", withExtension: "json")
+                let resource = Bundle.module.url(forResource: "schema-v4", withExtension: "json")
             else { throw ValidationError("The bundled JSON Schema is missing.") }
             print(try String(contentsOf: resource, encoding: .utf8), terminator: "")
         }

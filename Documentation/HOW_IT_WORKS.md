@@ -16,7 +16,7 @@ flowchart LR
     REPO -->|filename + request URL| FILES
     FILES --> FBR[Bounds-checked FlatBufferReader]
     FBR --> DECODER[WeatherCacheDecoder]
-    DECODER --> MODEL[Typed Swift schema-v3 models]
+    DECODER --> MODEL[Typed Swift schema-v4 models]
     MODEL --> PROJECTION[summary / detail / full projections]
     PROJECTION --> JSON[JSON, JSONL, or terminal text]
 
@@ -44,7 +44,7 @@ The response body is a WeatherKit v2 FlatBuffer, not JSON. Apple does not ship t
 
 The decoder was reconstructed by correlating:
 
-1. exported Weather data-model creation symbols and their parameter order;
+1. exported `WeatherData.WK2_*` model creation symbols and their exact parameter order;
 2. FlatBuffer table/vtable layout;
 3. known values displayed by Weather.app;
 4. multiple cached payloads with different conditions, alerts, forecasts, and air quality;
@@ -55,7 +55,7 @@ A FlatBuffer table starts with a signed offset back to its vtable. Each vtable s
 - root and nested tables;
 - scalar integers, floats, and booleans;
 - UTF-8 strings;
-- vectors and vectors of tables;
+- byte/string vectors and vectors of tables;
 - absent-field/default-value handling;
 - bounds checking before every read.
 
@@ -72,7 +72,10 @@ The top-level slots currently decoded are:
 | `2` | Daily forecast collection |
 | `3` | Hourly forecast collection |
 | `4` | Next-hour precipitation collection |
+| `5` | Weather news placements and article links |
 | `6` | Severe-weather alert collection |
+| `7` | Forecast change trends |
+| `8` | Historical comparisons |
 | `9` | Location identity and time zone |
 | `13` | Provider data notice |
 
@@ -92,7 +95,7 @@ Nested tables have their own reconstructed vtables. A few current-condition exam
 | `38` | Wind gust | IEEE-754 `Float32` |
 | `39` | Wind speed | IEEE-754 `Float32` |
 
-The same process was applied to daily and hourly forecasts, minute precipitation, alert messages and classifications, pollutants, moon phases, and cache metadata. Raw coded values are retained next to normalized names, so a future value does not silently collapse into a known condition.
+The same process was applied to every dataset requested by Weather's normal cache request: provider metadata, precipitation-by-type ranges, daily day parts, minute narratives, alert event text and response classifications, pollutants, moon phases, Weather news placements, forecast changes, and historical comparisons. Reserved fields stay reserved rather than receiving guessed names. Raw coded values are retained next to normalized names, so a future value does not silently collapse into a known condition.
 
 ## 3. Refresh behavior
 
@@ -118,7 +121,7 @@ apple-weather all --include-precise-location
 
 Those commands launch the ad-hoc-signed `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. The helper requests one location, reverse-geocodes it, writes a temporary JSON response, and exits.
 
-An arbitrary uncached coordinate cannot be turned into a rich cache payload without WeatherKit authorization. `apple-weather at` therefore reverse-geocodes the coordinate with Core Location and passes the resulting address to the optional built-in Weather action in Shortcuts. That path returns the smaller schema-1 search result. Once Weather.app itself caches that place, the rich schema-3 path can expose it.
+An arbitrary uncached coordinate cannot be turned into a rich cache payload without WeatherKit authorization. `apple-weather at` therefore reverse-geocodes the coordinate with Core Location and passes the resulting address to the optional built-in Weather action in Shortcuts. That path returns the smaller schema-1 search result. Once Weather.app itself caches that place, the rich schema-v4 path can expose it.
 
 ## 5. Output projections
 

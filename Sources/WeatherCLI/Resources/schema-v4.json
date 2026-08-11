@@ -1,0 +1,773 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/joelthecoder/apple-weather-cli/schema-v4.json",
+  "title": "apple-weather schema-v4 command output",
+  "oneOf": [
+    { "$ref": "#/$defs/detailDocument" },
+    { "$ref": "#/$defs/selectionDocument" },
+    { "$ref": "#/$defs/summaryDocument" },
+    { "$ref": "#/$defs/locationIndexDocument" },
+    { "$ref": "#/$defs/richDocument" }
+  ],
+  "$defs": {
+    "date": { "type": "string", "format": "date-time" },
+    "codedValue": {
+      "type": "object",
+      "required": ["code", "name"],
+      "properties": {
+        "code": { "type": "integer" },
+        "name": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "artwork": {
+      "type": "object",
+      "required": ["kind", "name", "renderingMode", "emoji"],
+      "properties": {
+        "kind": { "const": "sfSymbol" },
+        "name": { "type": "string" },
+        "renderingMode": { "const": "multicolor" },
+        "emoji": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "weatherCode": {
+      "type": "object",
+      "required": ["code", "name", "artwork"],
+      "properties": {
+        "code": { "type": "integer" },
+        "name": { "type": "string" },
+        "artwork": { "$ref": "#/$defs/artwork" }
+      },
+      "additionalProperties": false
+    },
+    "refresh": {
+      "type": "object",
+      "required": ["requestedAt", "completedAt", "outcome"],
+      "properties": {
+        "requestedAt": { "$ref": "#/$defs/date" },
+        "completedAt": { "$ref": "#/$defs/date" },
+        "outcome": { "enum": ["cacheAlreadyFresh", "updated", "timedOut", "skipped"] }
+      },
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "required": ["name", "transport", "isPrivateImplementation"],
+      "properties": {
+        "name": { "const": "Apple Weather" },
+        "transport": { "const": "Weather.app local cache" },
+        "isPrivateImplementation": { "const": true },
+        "refresh": { "$ref": "#/$defs/refresh" }
+      },
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "required": ["schemaVersion", "generatedAt", "source"],
+      "properties": {
+        "schemaVersion": { "const": 4 },
+        "generatedAt": { "$ref": "#/$defs/date" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": ["latitude", "longitude"],
+      "properties": {
+        "name": { "type": "string" },
+        "secondaryName": { "type": "string" },
+        "formattedAddress": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "timeZone": { "type": "string" },
+        "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+        "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+        "isCurrentLocation": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "currentSummary": {
+      "type": "object",
+      "required": [
+        "asOf", "condition", "temperatureCelsius", "feelsLikeCelsius",
+        "humidityPercent", "uvIndex", "windSpeedMetersPerSecond",
+        "windGustMetersPerSecond", "precipitationIntensityMillimetersPerHour"
+      ],
+      "properties": {
+        "asOf": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/weatherCode" },
+        "temperatureCelsius": { "type": "number" },
+        "feelsLikeCelsius": { "type": "number" },
+        "humidityPercent": { "type": "integer" },
+        "uvIndex": { "type": "integer" },
+        "windSpeedMetersPerSecond": { "type": "number" },
+        "windGustMetersPerSecond": { "type": "number" },
+        "precipitationIntensityMillimetersPerHour": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "daySummary": {
+      "type": "object",
+      "required": [
+        "startsAt", "condition", "temperatureMinCelsius", "temperatureMaxCelsius",
+        "precipitationChancePercent", "precipitationAmountMillimeters",
+        "snowfallAmountMillimeters"
+      ],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/weatherCode" },
+        "temperatureMinCelsius": { "type": "number" },
+        "temperatureMaxCelsius": { "type": "number" },
+        "precipitationChancePercent": { "type": "integer" },
+        "precipitationAmountMillimeters": { "type": "number" },
+        "snowfallAmountMillimeters": { "type": "number" },
+        "sunrise": { "$ref": "#/$defs/date" },
+        "sunset": { "$ref": "#/$defs/date" }
+      },
+      "additionalProperties": false
+    },
+    "airQualitySummary": {
+      "type": "object",
+      "required": ["index", "categoryIndex", "primaryPollutant"],
+      "properties": {
+        "index": { "type": "integer" },
+        "scale": { "type": "string" },
+        "categoryIndex": { "type": "integer" },
+        "primaryPollutant": { "$ref": "#/$defs/codedValue" }
+      },
+      "additionalProperties": false
+    },
+    "alertSummary": {
+      "type": "object",
+      "required": ["severity", "significance", "effectiveAt", "expiresAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "source": { "type": "string" },
+        "severity": { "$ref": "#/$defs/codedValue" },
+        "significance": { "$ref": "#/$defs/codedValue" },
+        "effectiveAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "detailsURL": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "locationSummary": {
+      "type": "object",
+      "required": ["id", "location", "alerts"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3},-?[0-9]+\\.[0-9]{3}$" },
+        "location": { "$ref": "#/$defs/location" },
+        "fetchedAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "current": { "$ref": "#/$defs/currentSummary" },
+        "today": { "$ref": "#/$defs/daySummary" },
+        "airQuality": { "$ref": "#/$defs/airQualitySummary" },
+        "alerts": { "type": "array", "items": { "$ref": "#/$defs/alertSummary" } }
+      },
+      "additionalProperties": false
+    },
+    "locationIndexEntry": {
+      "type": "object",
+      "required": ["id", "latitude", "longitude", "hasCurrentConditions", "alertCount"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "secondaryName": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "timeZone": { "type": "string" },
+        "isCurrentLocation": { "type": "boolean" },
+        "fetchedAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "hasCurrentConditions": { "type": "boolean" },
+        "alertCount": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "forecastArray": { "type": "array", "items": { "type": "object" } },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "expiresAt", "latitude", "longitude", "readAt", "temporarilyUnavailable", "sourceType"
+      ],
+      "properties": {
+        "attributionURL": { "type": "string" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "language": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "providerLogo": { "type": "string" },
+        "providerName": { "type": "string" },
+        "readAt": { "$ref": "#/$defs/date" },
+        "reportedAt": { "$ref": "#/$defs/date" },
+        "temporarilyUnavailable": { "type": "boolean" },
+        "sourceType": { "$ref": "#/$defs/codedValue" }
+      },
+      "additionalProperties": false
+    },
+    "datasetMetadata": {
+      "type": "object",
+      "properties": {
+        "airQuality": { "$ref": "#/$defs/metadata" },
+        "currentWeather": { "$ref": "#/$defs/metadata" },
+        "forecastDaily": { "$ref": "#/$defs/metadata" },
+        "forecastHourly": { "$ref": "#/$defs/metadata" },
+        "forecastNextHour": { "$ref": "#/$defs/metadata" },
+        "news": { "$ref": "#/$defs/metadata" },
+        "weatherAlerts": { "$ref": "#/$defs/metadata" },
+        "weatherChanges": { "$ref": "#/$defs/metadata" },
+        "historicalComparisons": { "$ref": "#/$defs/metadata" },
+        "locationInfo": { "$ref": "#/$defs/metadata" }
+      },
+      "additionalProperties": false
+    },
+    "precipitationRange": {
+      "type": "object",
+      "required": [
+        "precipitationType", "expectedMillimeters", "expectedSnowMillimeters",
+        "minimumSnowMillimeters", "maximumSnowMillimeters"
+      ],
+      "properties": {
+        "precipitationType": { "$ref": "#/$defs/codedValue" },
+        "expectedMillimeters": { "type": "number" },
+        "expectedSnowMillimeters": { "type": "number" },
+        "minimumSnowMillimeters": { "type": "number" },
+        "maximumSnowMillimeters": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "currentConditions": {
+      "type": "object",
+      "required": [
+        "asOf", "condition", "daylight", "temperatureCelsius", "feelsLikeCelsius",
+        "dewPointCelsius", "humidityPercent", "cloudCoverPercent",
+        "cloudCoverLowAltitudePercent", "cloudCoverMidAltitudePercent",
+        "cloudCoverHighAltitudePercent", "uvIndex", "pressureMillibars", "pressureTrend",
+        "visibilityMeters", "windDirectionDegrees", "windSpeedMetersPerSecond",
+        "windGustMetersPerSecond", "perceivedPrecipitationIntensityMillimetersPerHour",
+        "precipitationIntensityMillimetersPerHour", "precipitationAmountPastHourMillimeters",
+        "precipitationAmountPast6HoursMillimeters", "precipitationAmountPast24HoursMillimeters",
+        "precipitationAmountNextHourMillimeters", "precipitationAmountNext6HoursMillimeters",
+        "precipitationAmountNext24HoursMillimeters", "snowfallAmountPastHourMillimeters",
+        "snowfallAmountPast6HoursMillimeters", "snowfallAmountPast24HoursMillimeters",
+        "snowfallAmountNextHourMillimeters", "snowfallAmountNext6HoursMillimeters",
+        "snowfallAmountNext24HoursMillimeters", "precipitationByTypePastHour",
+        "precipitationByTypePast6Hours", "precipitationByTypePast24Hours",
+        "precipitationByTypeNextHour", "precipitationByTypeNext6Hours",
+        "precipitationByTypeNext24Hours"
+      ],
+      "properties": {
+        "asOf": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/weatherCode" },
+        "daylight": { "type": "boolean" },
+        "temperatureCelsius": { "type": "number" },
+        "feelsLikeCelsius": { "type": "number" },
+        "dewPointCelsius": { "type": "number" },
+        "humidityPercent": { "type": "integer" },
+        "cloudCoverPercent": { "type": "integer" },
+        "cloudCoverLowAltitudePercent": { "type": "integer" },
+        "cloudCoverMidAltitudePercent": { "type": "integer" },
+        "cloudCoverHighAltitudePercent": { "type": "integer" },
+        "uvIndex": { "type": "integer" },
+        "pressureMillibars": { "type": "number" },
+        "pressureTrend": { "$ref": "#/$defs/codedValue" },
+        "visibilityMeters": { "type": "number" },
+        "windDirectionDegrees": { "type": "integer" },
+        "windSpeedMetersPerSecond": { "type": "number" },
+        "windGustMetersPerSecond": { "type": "number" },
+        "perceivedPrecipitationIntensityMillimetersPerHour": { "type": "number" },
+        "precipitationIntensityMillimetersPerHour": { "type": "number" },
+        "precipitationAmountPastHourMillimeters": { "type": "number" },
+        "precipitationAmountPast6HoursMillimeters": { "type": "number" },
+        "precipitationAmountPast24HoursMillimeters": { "type": "number" },
+        "precipitationAmountNextHourMillimeters": { "type": "number" },
+        "precipitationAmountNext6HoursMillimeters": { "type": "number" },
+        "precipitationAmountNext24HoursMillimeters": { "type": "number" },
+        "snowfallAmountPastHourMillimeters": { "type": "number" },
+        "snowfallAmountPast6HoursMillimeters": { "type": "number" },
+        "snowfallAmountPast24HoursMillimeters": { "type": "number" },
+        "snowfallAmountNextHourMillimeters": { "type": "number" },
+        "snowfallAmountNext6HoursMillimeters": { "type": "number" },
+        "snowfallAmountNext24HoursMillimeters": { "type": "number" },
+        "precipitationByTypePastHour": { "$ref": "#/$defs/precipitationRanges" },
+        "precipitationByTypePast6Hours": { "$ref": "#/$defs/precipitationRanges" },
+        "precipitationByTypePast24Hours": { "$ref": "#/$defs/precipitationRanges" },
+        "precipitationByTypeNextHour": { "$ref": "#/$defs/precipitationRanges" },
+        "precipitationByTypeNext6Hours": { "$ref": "#/$defs/precipitationRanges" },
+        "precipitationByTypeNext24Hours": { "$ref": "#/$defs/precipitationRanges" }
+      },
+      "additionalProperties": false
+    },
+    "precipitationRanges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/precipitationRange" }
+    },
+    "airQuality": {
+      "type": "object",
+      "required": [
+        "index", "categoryIndex", "isSignificant", "primaryPollutant",
+        "previousDayComparison", "pollutants"
+      ],
+      "properties": {
+        "index": { "type": "integer" },
+        "scale": { "type": "string" },
+        "categoryIndex": { "type": "integer" },
+        "isSignificant": { "type": "boolean" },
+        "primaryPollutant": { "$ref": "#/$defs/codedValue" },
+        "previousDayComparison": { "$ref": "#/$defs/codedValue" },
+        "pollutants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["pollutant", "amount", "unit"],
+            "properties": {
+              "pollutant": { "$ref": "#/$defs/codedValue" },
+              "amount": { "type": "number" },
+              "unit": { "$ref": "#/$defs/codedValue" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "hourlyForecast": {
+      "type": "object",
+      "required": [
+        "startsAt", "condition", "daylight", "temperatureCelsius", "feelsLikeCelsius",
+        "dewPointCelsius", "humidityPercent", "cloudCoverPercent",
+        "cloudCoverLowAltitudePercent", "cloudCoverMidAltitudePercent",
+        "cloudCoverHighAltitudePercent", "uvIndex", "visibilityMeters", "pressureMillibars",
+        "pressureTrend", "windDirectionDegrees", "windSpeedMetersPerSecond",
+        "windGustMetersPerSecond", "precipitationChancePercent", "precipitationType",
+        "precipitationAmountMillimeters", "precipitationIntensityMillimetersPerHour",
+        "perceivedPrecipitationIntensityMillimetersPerHour", "snowfallAmountMillimeters",
+        "snowfallIntensityMillimetersPerHour"
+      ],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/weatherCode" },
+        "daylight": { "type": "boolean" },
+        "temperatureCelsius": { "type": "number" },
+        "feelsLikeCelsius": { "type": "number" },
+        "dewPointCelsius": { "type": "number" },
+        "humidityPercent": { "type": "integer" },
+        "cloudCoverPercent": { "type": "integer" },
+        "cloudCoverLowAltitudePercent": { "type": "integer" },
+        "cloudCoverMidAltitudePercent": { "type": "integer" },
+        "cloudCoverHighAltitudePercent": { "type": "integer" },
+        "uvIndex": { "type": "integer" },
+        "visibilityMeters": { "type": "number" },
+        "pressureMillibars": { "type": "number" },
+        "pressureTrend": { "$ref": "#/$defs/codedValue" },
+        "windDirectionDegrees": { "type": "integer" },
+        "windSpeedMetersPerSecond": { "type": "number" },
+        "windGustMetersPerSecond": { "type": "number" },
+        "precipitationChancePercent": { "type": "integer" },
+        "precipitationType": { "$ref": "#/$defs/codedValue" },
+        "precipitationAmountMillimeters": { "type": "number" },
+        "precipitationIntensityMillimetersPerHour": { "type": "number" },
+        "perceivedPrecipitationIntensityMillimetersPerHour": { "type": "number" },
+        "snowfallAmountMillimeters": { "type": "number" },
+        "snowfallIntensityMillimetersPerHour": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "dayPart": {
+      "type": "object",
+      "required": [
+        "startsAt", "endsAt", "condition", "daylight", "cloudCoverPercent",
+        "cloudCoverLowAltitudePercent", "cloudCoverMidAltitudePercent",
+        "cloudCoverHighAltitudePercent", "humidityPercent", "humidityMinPercent",
+        "humidityMaxPercent", "precipitationAmountMillimeters", "precipitationByType",
+        "precipitationChancePercent", "precipitationType", "snowfallAmountMillimeters",
+        "temperatureMinCelsius", "temperatureMaxCelsius", "temperatureApparentMinCelsius",
+        "temperatureApparentMaxCelsius", "visibilityMinMeters", "visibilityMaxMeters",
+        "windDirectionDegrees", "windSpeedMetersPerSecond", "windSpeedMaxMetersPerSecond",
+        "windGustMaxMetersPerSecond", "uvIndexMin", "uvIndexMax",
+        "precipitationIntensityMaxMillimetersPerHour",
+        "perceivedPrecipitationIntensityMaxMillimetersPerHour"
+      ],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "endsAt": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/weatherCode" },
+        "daylight": { "type": "boolean" },
+        "cloudCoverPercent": { "type": "integer" },
+        "cloudCoverLowAltitudePercent": { "type": "integer" },
+        "cloudCoverMidAltitudePercent": { "type": "integer" },
+        "cloudCoverHighAltitudePercent": { "type": "integer" },
+        "humidityPercent": { "type": "integer" },
+        "humidityMinPercent": { "type": "integer" },
+        "humidityMaxPercent": { "type": "integer" },
+        "precipitationAmountMillimeters": { "type": "number" },
+        "precipitationByType": { "$ref": "#/$defs/precipitationRanges" },
+        "precipitationChancePercent": { "type": "integer" },
+        "precipitationType": { "$ref": "#/$defs/codedValue" },
+        "snowfallAmountMillimeters": { "type": "number" },
+        "temperatureMinCelsius": { "type": "number" },
+        "temperatureMaxCelsius": { "type": "number" },
+        "temperatureApparentMinCelsius": { "type": "number" },
+        "temperatureApparentMaxCelsius": { "type": "number" },
+        "visibilityMinMeters": { "type": "number" },
+        "visibilityMaxMeters": { "type": "number" },
+        "windDirectionDegrees": { "type": "integer" },
+        "windSpeedMetersPerSecond": { "type": "number" },
+        "windSpeedMaxMetersPerSecond": { "type": "number" },
+        "windGustMaxMetersPerSecond": { "type": "number" },
+        "uvIndexMin": { "type": "integer" },
+        "uvIndexMax": { "type": "integer" },
+        "precipitationIntensityMaxMillimetersPerHour": { "type": "number" },
+        "perceivedPrecipitationIntensityMaxMillimetersPerHour": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "dailyForecast": {
+      "type": "object",
+      "required": [
+        "startsAt", "endsAt", "condition", "temperatureMinCelsius", "temperatureMaxCelsius",
+        "humidityMinPercent", "humidityMaxPercent", "precipitationChancePercent",
+        "precipitationType", "precipitationAmountMillimeters", "precipitationByType",
+        "snowfallAmountMillimeters", "uvIndexMax", "windSpeedAverageMetersPerSecond",
+        "windSpeedMaxMetersPerSecond", "windGustMaxMetersPerSecond", "visibilityMinMeters",
+        "visibilityMaxMeters", "moonPhase"
+      ],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "endsAt": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/weatherCode" },
+        "temperatureMinCelsius": { "type": "number" },
+        "temperatureMaxCelsius": { "type": "number" },
+        "humidityMinPercent": { "type": "integer" },
+        "humidityMaxPercent": { "type": "integer" },
+        "precipitationChancePercent": { "type": "integer" },
+        "precipitationType": { "$ref": "#/$defs/codedValue" },
+        "precipitationAmountMillimeters": { "type": "number" },
+        "precipitationByType": { "$ref": "#/$defs/precipitationRanges" },
+        "snowfallAmountMillimeters": { "type": "number" },
+        "uvIndexMax": { "type": "integer" },
+        "windSpeedAverageMetersPerSecond": { "type": "number" },
+        "windSpeedMaxMetersPerSecond": { "type": "number" },
+        "windGustMaxMetersPerSecond": { "type": "number" },
+        "visibilityMinMeters": { "type": "number" },
+        "visibilityMaxMeters": { "type": "number" },
+        "sunrise": { "$ref": "#/$defs/date" },
+        "sunriseCivil": { "$ref": "#/$defs/date" },
+        "sunriseNautical": { "$ref": "#/$defs/date" },
+        "sunriseAstronomical": { "$ref": "#/$defs/date" },
+        "sunset": { "$ref": "#/$defs/date" },
+        "sunsetCivil": { "$ref": "#/$defs/date" },
+        "sunsetNautical": { "$ref": "#/$defs/date" },
+        "sunsetAstronomical": { "$ref": "#/$defs/date" },
+        "solarMidnight": { "$ref": "#/$defs/date" },
+        "solarNoon": { "$ref": "#/$defs/date" },
+        "moonrise": { "$ref": "#/$defs/date" },
+        "moonset": { "$ref": "#/$defs/date" },
+        "moonPhase": { "$ref": "#/$defs/codedValue" },
+        "temperatureMaxAt": { "$ref": "#/$defs/date" },
+        "temperatureMinAt": { "$ref": "#/$defs/date" },
+        "daytime": { "$ref": "#/$defs/dayPart" },
+        "overnight": { "$ref": "#/$defs/dayPart" },
+        "restOfDay": { "$ref": "#/$defs/dayPart" }
+      },
+      "additionalProperties": false
+    },
+    "nextHour": {
+      "type": "object",
+      "required": ["conditions", "summaries", "minutes"],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "endsAt": { "$ref": "#/$defs/date" },
+        "conditions": { "type": "array", "items": { "$ref": "#/$defs/forecastCondition" } },
+        "summaries": { "type": "array", "items": { "$ref": "#/$defs/periodSummary" } },
+        "minutes": { "type": "array", "items": { "$ref": "#/$defs/minuteForecast" } }
+      },
+      "additionalProperties": false
+    },
+    "forecastCondition": {
+      "type": "object",
+      "required": ["startsAt", "forecastToken", "parameters", "beginCondition", "endCondition"],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "endsAt": { "$ref": "#/$defs/date" },
+        "forecastToken": { "$ref": "#/$defs/codedValue" },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "date"],
+            "properties": {
+              "type": { "$ref": "#/$defs/codedValue" },
+              "date": { "$ref": "#/$defs/date" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "beginCondition": { "$ref": "#/$defs/codedValue" },
+        "endCondition": { "$ref": "#/$defs/codedValue" }
+      },
+      "additionalProperties": false
+    },
+    "periodSummary": {
+      "type": "object",
+      "required": [
+        "startsAt", "condition", "precipitationChancePercent",
+        "precipitationIntensityMillimetersPerHour"
+      ],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "endsAt": { "$ref": "#/$defs/date" },
+        "condition": { "$ref": "#/$defs/codedValue" },
+        "precipitationChancePercent": { "type": "integer" },
+        "precipitationIntensityMillimetersPerHour": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "minuteForecast": {
+      "type": "object",
+      "required": [
+        "startsAt", "precipitationChancePercent", "precipitationIntensityMillimetersPerHour",
+        "perceivedPrecipitationIntensityMillimetersPerHour"
+      ],
+      "properties": {
+        "startsAt": { "$ref": "#/$defs/date" },
+        "precipitationChancePercent": { "type": "integer" },
+        "precipitationIntensityMillimetersPerHour": { "type": "number" },
+        "perceivedPrecipitationIntensityMillimetersPerHour": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "richAlert": {
+      "type": "object",
+      "required": [
+        "effectiveAt", "expiresAt", "issuedAt", "severity", "significance", "urgency",
+        "certainty", "importance", "responses", "eventTexts"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "areaID": { "type": "string" },
+        "areaName": { "type": "string" },
+        "attributionURL": { "type": "string" },
+        "description": { "type": "string" },
+        "eventToken": { "type": "string" },
+        "phenomenon": { "type": "string" },
+        "source": { "type": "string" },
+        "eventSource": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "detailsURL": { "type": "string" },
+        "effectiveAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "issuedAt": { "$ref": "#/$defs/date" },
+        "eventStartsAt": { "$ref": "#/$defs/date" },
+        "eventEndsAt": { "$ref": "#/$defs/date" },
+        "severity": { "$ref": "#/$defs/codedValue" },
+        "significance": { "$ref": "#/$defs/codedValue" },
+        "urgency": { "$ref": "#/$defs/codedValue" },
+        "certainty": { "$ref": "#/$defs/codedValue" },
+        "importance": { "$ref": "#/$defs/codedValue" },
+        "responses": { "type": "array", "items": { "$ref": "#/$defs/codedValue" } },
+        "area": { "type": "string" },
+        "eventTexts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "language": { "type": "string" },
+              "message": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "newsPlacement": {
+      "type": "object",
+      "required": ["priority", "placement", "articles"],
+      "properties": {
+        "priority": { "type": "integer" },
+        "placement": { "$ref": "#/$defs/codedValue" },
+        "articles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["supportedStorefronts", "phenomena", "alertIDs"],
+            "properties": {
+              "id": { "type": "string" },
+              "locale": { "type": "string" },
+              "headlineOverride": { "type": "string" },
+              "supportedStorefronts": { "type": "array", "items": { "type": "string" } },
+              "phenomena": { "type": "array", "items": { "type": "string" } },
+              "alertIDs": { "type": "array", "items": { "type": "string" } },
+              "callToAction": {
+                "type": "object",
+                "properties": {
+                  "label": { "type": "string" },
+                  "url": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "weatherChanges": {
+      "type": "object",
+      "required": ["forecastStartsAt", "forecastEndsAt", "changes"],
+      "properties": {
+        "forecastStartsAt": { "$ref": "#/$defs/date" },
+        "forecastEndsAt": { "$ref": "#/$defs/date" },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "forecastStartsAt", "forecastEndsAt", "maxTemperatureChange",
+              "minTemperatureChange", "daytimePrecipitationChange",
+              "nighttimePrecipitationChange"
+            ],
+            "properties": {
+              "forecastStartsAt": { "$ref": "#/$defs/date" },
+              "forecastEndsAt": { "$ref": "#/$defs/date" },
+              "maxTemperatureChange": { "$ref": "#/$defs/codedValue" },
+              "minTemperatureChange": { "$ref": "#/$defs/codedValue" },
+              "daytimePrecipitationChange": { "$ref": "#/$defs/codedValue" },
+              "nighttimePrecipitationChange": { "$ref": "#/$defs/codedValue" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "historicalComparison": {
+      "type": "object",
+      "required": ["condition", "currentValue", "baselineValue", "deviation", "baselineType"],
+      "properties": {
+        "condition": { "$ref": "#/$defs/codedValue" },
+        "currentValue": { "type": "number" },
+        "baselineValue": { "type": "number" },
+        "deviation": { "$ref": "#/$defs/codedValue" },
+        "baselineType": { "$ref": "#/$defs/codedValue" },
+        "baselineStartsAt": { "$ref": "#/$defs/date" }
+      },
+      "additionalProperties": false
+    },
+    "dataNotice": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "symbolName": { "type": "string" },
+        "learnMoreURL": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "richLocation": {
+      "type": "object",
+      "required": [
+        "location", "datasetMetadata", "alerts", "hourly", "daily", "news",
+        "historicalComparisons"
+      ],
+      "properties": {
+        "location": { "$ref": "#/$defs/location" },
+        "fetchedAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "datasetMetadata": { "$ref": "#/$defs/datasetMetadata" },
+        "current": { "$ref": "#/$defs/currentConditions" },
+        "airQuality": { "$ref": "#/$defs/airQuality" },
+        "alertDetailsURL": { "type": "string" },
+        "alerts": { "type": "array", "items": { "$ref": "#/$defs/richAlert" } },
+        "hourly": { "type": "array", "items": { "$ref": "#/$defs/hourlyForecast" } },
+        "daily": { "type": "array", "items": { "$ref": "#/$defs/dailyForecast" } },
+        "nextHour": { "$ref": "#/$defs/nextHour" },
+        "news": { "type": "array", "items": { "$ref": "#/$defs/newsPlacement" } },
+        "weatherChanges": { "$ref": "#/$defs/weatherChanges" },
+        "historicalComparisons": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/historicalComparison" }
+        },
+        "dataNotice": { "$ref": "#/$defs/dataNotice" }
+      },
+      "additionalProperties": false
+    },
+    "detailDocument": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object",
+          "required": ["location", "hourly", "daily", "nextHour", "alerts"],
+          "properties": {
+            "location": { "$ref": "#/$defs/locationSummary" },
+            "hourly": { "$ref": "#/$defs/forecastArray" },
+            "daily": { "$ref": "#/$defs/forecastArray" },
+            "nextHour": { "$ref": "#/$defs/forecastArray" },
+            "alerts": { "$ref": "#/$defs/forecastArray" }
+          }
+        }
+      ]
+    },
+    "selectionDocument": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string" },
+            "location": { "$ref": "#/$defs/location" },
+            "current": { "$ref": "#/$defs/currentSummary" },
+            "today": { "$ref": "#/$defs/daySummary" },
+            "airQuality": { "$ref": "#/$defs/airQualitySummary" },
+            "alerts": { "type": "array", "items": { "$ref": "#/$defs/alertSummary" } },
+            "alertDetails": { "$ref": "#/$defs/forecastArray" },
+            "hourly": { "$ref": "#/$defs/forecastArray" },
+            "daily": { "$ref": "#/$defs/forecastArray" },
+            "nextHour": { "$ref": "#/$defs/forecastArray" }
+          }
+        }
+      ]
+    },
+    "summaryDocument": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object",
+          "required": ["locations"],
+          "properties": {
+            "locations": { "type": "array", "items": { "$ref": "#/$defs/locationSummary" } }
+          }
+        }
+      ]
+    },
+    "locationIndexDocument": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object",
+          "required": ["locations"],
+          "properties": {
+            "locations": { "type": "array", "items": { "$ref": "#/$defs/locationIndexEntry" } }
+          }
+        }
+      ]
+    },
+    "richDocument": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object",
+          "required": ["locations"],
+          "properties": {
+            "locations": { "type": "array", "items": { "$ref": "#/$defs/richLocation" } }
+          }
+        }
+      ]
+    }
+  }
+}

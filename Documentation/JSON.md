@@ -1,416 +1,306 @@
 # JSON and MCP reference
 
-This document is the property catalog for `apple-weather` 0.6.x. All rich commands emit `schemaVersion: 3`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
+This is the property catalog for `apple-weather` 0.7.x. Cache-backed commands emit `schemaVersion: 4`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
 
-The bundled [JSON Schema](../Sources/WeatherCLI/Resources/schema-v3.json) can be printed without reading weather data:
+The exhaustive machine contract is [schema-v4](../Sources/WeatherCLI/Resources/schema-v4.json):
 
 ```bash
-apple-weather schema > schema-v3.json
+apple-weather schema > schema-v4.json
 ```
 
-Schema v3 adds the required `WeatherArtwork.emoji` fallback. The immutable [schema-v2 contract](../Sources/WeatherCLI/Resources/schema-v2.json) remains in the repository for consumers pinned to 0.3.x; `apple-weather schema` always prints the current contract.
+Schema v4 adds complete provider metadata, precipitation-by-type ranges, day parts, next-hour narratives, Weather news placements, change trends, and historical comparisons. Immutable schema-v2 and schema-v3 files remain in the repository for pinned consumers.
+
+Dates are ISO 8601 UTC strings. Optional values are omitted when Apple does not provide them. Rich JSON is canonical SI regardless of `--units`; unit-bearing property names are the contract.
 
 ## Command shapes
 
-| Command | Default machine-readable shape | Typical size | Use case |
-|---|---|---:|---|
-| `apple-weather` | `WeatherDetailDocument` for the current cached place | small | Default LLM/tool call |
-| `apple-weather current` | `WeatherDetailDocument` | small | Explicit current conditions |
-| `apple-weather locations` | `WeatherLocationIndexDocument` | very small | Discover valid names and IDs |
-| `apple-weather show PLACE` | `WeatherDetailDocument` | small/bounded | One cached place |
-| `apple-weather [current\|show] --include SECTIONS` | `WeatherSelectionDocument` | sparse/bounded | Exact section projection |
-| `apple-weather all` | `WeatherSummaryDocument` | medium | Compare all watched places |
-| `apple-weather all --jsonl` | one `WeatherLocationSummary` per line | streamable | Pipelines and ingestion |
-| `apple-weather ... --full` | `RichWeatherDocument` | potentially huge | Lossless export |
-| `apple-weather forecast PLACE` | `WeatherReport` (`schema: 1`) | very small | Uncached city/address |
-| `apple-weather at 'LAT, LON'` | `WeatherReport` (`schema: 1`) | very small | Uncached coordinate |
-| `apple-weather location` | `PreciseLocation` | very small/private | Opt-in device location |
-
-Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference or `--units`. The `--units auto|metric|imperial` option affects human-readable text only. When omitted it defaults to `auto`, which follows the Mac's Language & Region measurement system.
-
-## Common envelope
-
-Every schema-3 document has:
-
-| Property | Type | Meaning |
+| Command | JSON shape | Intended use |
 |---|---|---|
-| `schemaVersion` | integer | Always `3` for rich/cache output. |
-| `generatedAt` | date | When the CLI produced the projection. |
-| `source` | `RichWeatherSource` | Provenance and refresh metadata. |
+| `apple-weather` / `current` | `WeatherDetailDocument` | Small default tool call |
+| `locations` | `WeatherLocationIndexDocument` | Discover names and stable coordinate IDs |
+| `show PLACE` | `WeatherDetailDocument` | One cached place |
+| `current/show --include ...` | `WeatherSelectionDocument` | Sparse exact sections |
+| `all` | `WeatherSummaryDocument` | Compare watched places |
+| `all --jsonl` | one `WeatherLocationSummary` per line | Streaming ingestion |
+| any cache command with `--full` | `RichWeatherDocument` | Complete decoded cache data |
+| `forecast` / `at` | schema-1 `WeatherReport` | Optional uncached Shortcuts lookup |
+| `location` | `PreciseLocation` | Opt-in Core Location result |
 
-### `RichWeatherSource`
+Every schema-v4 document includes:
 
-| Property | Type | Meaning |
-|---|---|---|
-| `name` | string | `Apple Weather`. |
-| `transport` | string | `Weather.app local cache`. |
-| `isPrivateImplementation` | boolean | Always `true`; warns consumers that Apple's storage format is undocumented. |
-| `refresh` | `RichWeatherRefresh?` | Omitted when no refresh decision was attached. |
+```text
+schemaVersion: integer = 4
+generatedAt: date
+source: RichWeatherSource
+```
 
-### `RichWeatherRefresh`
-
-| Property | Type | Meaning |
-|---|---|---|
-| `requestedAt` | date | Refresh request time. |
-| `completedAt` | date | Refresh wait completion time. |
-| `outcome` | enum | `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`. |
+`RichWeatherSource` has `name`, `transport`, `isPrivateImplementation`, and optional `refresh`. `refresh` has `requestedAt`, `completedAt`, and `outcome` (`cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`).
 
 ## Compact documents
 
-### `WeatherLocationIndexDocument`
+`WeatherLocationIndexDocument.locations[]`:
 
-Adds `locations: WeatherLocationIndexEntry[]` to the common envelope.
+```text
+id: string                         name: string?
+secondaryName: string?             latitude: number
+longitude: number                  timeZone: string?
+isCurrentLocation: boolean?        fetchedAt: date?
+expiresAt: date?                   hasCurrentConditions: boolean
+alertCount: integer
+```
 
-### `WeatherLocationIndexEntry`
+`WeatherDetailDocument` contains `location: WeatherLocationSummary`, bounded `hourly`, `daily`, and `nextHour` arrays, plus full `alerts` only when requested. `WeatherSummaryDocument` contains `locations: WeatherLocationSummary[]`.
 
-| Property | Type | Meaning |
-|---|---|---|
-| `id` | string | Stable rounded-coordinate selector, for example `49.260,-123.114`. |
-| `name` | string? | Localized primary place name. |
-| `secondaryName` | string? | Localized region/context. |
-| `latitude` | number | Cached rounded latitude. |
-| `longitude` | number | Cached rounded longitude. |
-| `timeZone` | string? | IANA time-zone identifier. |
-| `isCurrentLocation` | boolean? | Present after an opt-in precise-location match. |
-| `fetchedAt` | date? | Provider payload read time. |
-| `expiresAt` | date? | Provider payload expiry time. |
-| `hasCurrentConditions` | boolean | Whether current conditions decoded successfully. |
-| `alertCount` | integer | Number of decoded alert records. |
+`WeatherSelectionDocument` always contains the envelope and stable `id`; it can optionally contain `location`, `current`, `today`, `airQuality`, `alerts`, `alertDetails`, `hourly`, `daily`, and `nextHour`. Unrequested properties are absent. Default section bounds are 6 hourly, 3 daily, and 12 minute records.
 
-### `WeatherSummaryDocument`
+`WeatherLocationSummary`:
 
-Adds `locations: WeatherLocationSummary[]` to the common envelope.
+```text
+id: string                         location: RichLocation
+fetchedAt: date?                   expiresAt: date?
+current: WeatherCurrentSummary?    today: WeatherDaySummary?
+airQuality: WeatherAirQualitySummary?
+alerts: WeatherAlertSummary[]
+```
 
-### `WeatherDetailDocument`
+`WeatherCurrentSummary` contains `asOf`, `condition`, `temperatureCelsius`, `feelsLikeCelsius`, `humidityPercent`, `uvIndex`, `windSpeedMetersPerSecond`, `windGustMetersPerSecond`, and `precipitationIntensityMillimetersPerHour`.
 
-| Property | Type | Meaning |
-|---|---|---|
-| `location` | `WeatherLocationSummary` | Compact current/today summary. |
-| `hourly` | `RichHourlyForecast[]` | At most `--hourly N` items; empty by default. |
-| `daily` | `RichDailyForecast[]` | At most `--daily N` items; empty by default. |
-| `nextHour` | `RichMinuteForecast[]` | At most `--minutes N` items; empty by default. |
-| `alerts` | `RichWeatherAlert[]` | Complete alerts when `--alerts` is supplied; empty by default. |
+`WeatherDaySummary` contains `startsAt`, `condition`, `temperatureMinCelsius`, `temperatureMaxCelsius`, `precipitationChancePercent`, `precipitationAmountMillimeters`, `snowfallAmountMillimeters`, and optional `sunrise`/`sunset`.
 
-### `WeatherSelectionDocument`
-
-Supplying `--include` replaces the normal detail projection with a sparse selection document. The common envelope and stable `id` are always present. Every other property is omitted unless requested or implied by a count/detail flag.
-
-| Property | Type | Included by |
-|---|---|---|
-| `id` | string | Always; stable rounded-coordinate selector. |
-| `location` | `RichLocation?` | `--include location` |
-| `current` | `WeatherCurrentSummary?` | `--include current` |
-| `today` | `WeatherDaySummary?` | `--include today` |
-| `airQuality` | `WeatherAirQualitySummary?` | `--include air-quality` |
-| `alerts` | `WeatherAlertSummary[]?` | `--include alerts` |
-| `alertDetails` | `RichWeatherAlert[]?` | `--include alert-details` or `--alerts` |
-| `hourly` | `RichHourlyForecast[]?` | `--include hourly` or `--hourly N` |
-| `daily` | `RichDailyForecast[]?` | `--include daily` or `--daily N` |
-| `nextHour` | `RichMinuteForecast[]?` | `--include next-hour` or `--minutes N` |
-
-When a forecast section is named without an explicit count, the CLI returns 6 hourly, 3 daily, or 12 next-hour records. Explicit counts replace those defaults. Unrequested properties are absent, not `null`. `--include` is incompatible with `--format text` and `--full`; omitting it preserves the standard `WeatherDetailDocument` contract.
-
-### `WeatherLocationSummary`
-
-| Property | Type | Meaning |
-|---|---|---|
-| `id` | string | Rounded-coordinate selector. |
-| `location` | `RichLocation` | Place identity and coordinates. |
-| `fetchedAt` | date? | Payload read time. |
-| `expiresAt` | date? | Payload expiry time. |
-| `current` | `WeatherCurrentSummary?` | Compact current conditions. |
-| `today` | `WeatherDaySummary?` | Compact first daily forecast. |
-| `airQuality` | `WeatherAirQualitySummary?` | Compact AQ reading. |
-| `alerts` | `WeatherAlertSummary[]` | Compact active alert descriptions. |
-
-### `WeatherCurrentSummary`
-
-| Property | Type |
-|---|---|
-| `asOf` | date |
-| `condition` | `WeatherCode` |
-| `temperatureCelsius` | number |
-| `feelsLikeCelsius` | number |
-| `humidityPercent` | integer |
-| `uvIndex` | integer |
-| `windSpeedMetersPerSecond` | number |
-| `windGustMetersPerSecond` | number |
-| `precipitationIntensityMillimetersPerHour` | number |
-
-### `WeatherDaySummary`
-
-| Property | Type |
-|---|---|
-| `startsAt` | date |
-| `condition` | `WeatherCode` |
-| `temperatureMinCelsius` | number |
-| `temperatureMaxCelsius` | number |
-| `precipitationChancePercent` | integer |
-| `precipitationAmountMillimeters` | number |
-| `snowfallAmountMillimeters` | number |
-| `sunrise` | date? |
-| `sunset` | date? |
-
-### `WeatherAirQualitySummary`
-
-| Property | Type |
-|---|---|
-| `index` | integer |
-| `scale` | string? |
-| `categoryIndex` | integer |
-| `primaryPollutant` | `CodedValue` |
-
-### `WeatherAlertSummary`
-
-| Property | Type |
-|---|---|
-| `id` | string? |
-| `description` | string? |
-| `source` | string? |
-| `severity` | `CodedValue` |
-| `significance` | `CodedValue` |
-| `effectiveAt` | date |
-| `expiresAt` | date |
-| `detailsURL` | URL string? |
+`WeatherAirQualitySummary` contains `index`, optional `scale`, `categoryIndex`, and `primaryPollutant`. `WeatherAlertSummary` contains optional `id`, `description`, `source`, and `detailsURL`, plus `severity`, `significance`, `effectiveAt`, and `expiresAt`.
 
 ## Full document
 
-`RichWeatherDocument` adds `locations: RichLocationWeather[]` to the common envelope. Use `--full` deliberately: twelve locations can exceed two megabytes.
+`RichWeatherDocument.locations[]` is `RichLocationWeather`:
 
-### `RichLocationWeather`
+```text
+location: RichLocation             fetchedAt: date?
+expiresAt: date?                   datasetMetadata: RichDatasetMetadata
+current: RichCurrentConditions?    airQuality: RichAirQuality?
+alertDetailsURL: string?           alerts: RichWeatherAlert[]
+hourly: RichHourlyForecast[]       daily: RichDailyForecast[]
+nextHour: RichNextHourForecast?    news: RichNewsPlacement[]
+weatherChanges: RichWeatherChanges?
+historicalComparisons: RichHistoricalComparison[]
+dataNotice: RichDataNotice?
+```
 
-| Property | Type |
-|---|---|
-| `location` | `RichLocation` |
-| `fetchedAt` | date? |
-| `expiresAt` | date? |
-| `current` | `RichCurrentConditions?` |
-| `airQuality` | `RichAirQuality?` |
-| `alerts` | `RichWeatherAlert[]` |
-| `hourly` | `RichHourlyForecast[]` |
-| `daily` | `RichDailyForecast[]` |
-| `nextHour` | `RichMinuteForecast[]` |
-| `dataNotice` | `RichDataNotice?` |
+### Identity and metadata
 
-### `RichLocation`
+`RichLocation`:
 
-| Property | Type | Meaning |
-|---|---|---|
-| `name` | string? | Primary localized place name. |
-| `secondaryName` | string? | Region/context name. |
-| `formattedAddress` | string? | Exact address; only added through opt-in Core Location. |
-| `countryCode` | string? | ISO country code. |
-| `timeZone` | string? | IANA time zone. |
-| `latitude` | number | Forecast coordinate. |
-| `longitude` | number | Forecast coordinate. |
-| `isCurrentLocation` | boolean? | Precise-location match result. |
+```text
+name: string?                      secondaryName: string?
+formattedAddress: string?          countryCode: string?
+timeZone: string?                  latitude: number
+longitude: number                  isCurrentLocation: boolean?
+```
 
-### `RichCurrentConditions`
+`RichDatasetMetadata` has optional entries named `airQuality`, `currentWeather`, `forecastDaily`, `forecastHourly`, `forecastNextHour`, `news`, `weatherAlerts`, `weatherChanges`, `historicalComparisons`, and `locationInfo`.
 
-| Property | Type |
-|---|---|
-| `asOf` | date |
-| `condition` | `WeatherCode` |
-| `daylight` | boolean |
-| `temperatureCelsius` | number |
-| `feelsLikeCelsius` | number |
-| `dewPointCelsius` | number |
-| `humidityPercent` | integer |
-| `cloudCoverPercent` | integer |
-| `cloudCoverLowAltitudePercent` | integer |
-| `cloudCoverMidAltitudePercent` | integer |
-| `cloudCoverHighAltitudePercent` | integer |
-| `uvIndex` | integer |
-| `pressureMillibars` | number |
-| `pressureTrend` | `CodedValue` |
-| `visibilityMeters` | number |
-| `windDirectionDegrees` | integer |
-| `windSpeedMetersPerSecond` | number |
-| `windGustMetersPerSecond` | number |
-| `precipitationIntensityMillimetersPerHour` | number |
-| `precipitationAmountPastHourMillimeters` | number |
-| `precipitationAmountPast6HoursMillimeters` | number |
-| `precipitationAmountPast24HoursMillimeters` | number |
-| `precipitationAmountNextHourMillimeters` | number |
-| `precipitationAmountNext6HoursMillimeters` | number |
-| `precipitationAmountNext24HoursMillimeters` | number |
-| `snowfallAmountPastHourMillimeters` | number |
-| `snowfallAmountPast6HoursMillimeters` | number |
-| `snowfallAmountPast24HoursMillimeters` | number |
-| `snowfallAmountNextHourMillimeters` | number |
-| `snowfallAmountNext6HoursMillimeters` | number |
-| `snowfallAmountNext24HoursMillimeters` | number |
+Each `RichWeatherMetadata` contains:
 
-### `RichAirQuality`
+```text
+attributionURL: string?            expiresAt: date
+language: string?                  latitude: number
+longitude: number                  providerLogo: string?
+providerName: string?              readAt: date
+reportedAt: date?                  temporarilyUnavailable: boolean
+sourceType: CodedValue
+```
 
-| Property | Type |
-|---|---|
-| `index` | integer |
-| `scale` | string? |
-| `categoryIndex` | integer |
-| `isSignificant` | boolean |
-| `primaryPollutant` | `CodedValue` |
-| `previousDayComparison` | `CodedValue` |
-| `pollutants` | `RichPollutant[]` |
+### Current conditions
 
-### `RichPollutant`
+`RichCurrentConditions`:
 
-| Property | Type |
-|---|---|
-| `pollutant` | `CodedValue` |
-| `amount` | number |
-| `unit` | `CodedValue` |
+```text
+asOf: date                         condition: WeatherCode
+daylight: boolean                  temperatureCelsius: number
+feelsLikeCelsius: number           dewPointCelsius: number
+humidityPercent: integer           cloudCoverPercent: integer
+cloudCoverLowAltitudePercent: integer
+cloudCoverMidAltitudePercent: integer
+cloudCoverHighAltitudePercent: integer
+uvIndex: integer                   pressureMillibars: number
+pressureTrend: CodedValue          visibilityMeters: number
+windDirectionDegrees: integer      windSpeedMetersPerSecond: number
+windGustMetersPerSecond: number
+perceivedPrecipitationIntensityMillimetersPerHour: number
+precipitationIntensityMillimetersPerHour: number
+precipitationAmountPastHourMillimeters: number
+precipitationAmountPast6HoursMillimeters: number
+precipitationAmountPast24HoursMillimeters: number
+precipitationAmountNextHourMillimeters: number
+precipitationAmountNext6HoursMillimeters: number
+precipitationAmountNext24HoursMillimeters: number
+snowfallAmountPastHourMillimeters: number
+snowfallAmountPast6HoursMillimeters: number
+snowfallAmountPast24HoursMillimeters: number
+snowfallAmountNextHourMillimeters: number
+snowfallAmountNext6HoursMillimeters: number
+snowfallAmountNext24HoursMillimeters: number
+precipitationByTypePastHour: RichPrecipitationRange[]
+precipitationByTypePast6Hours: RichPrecipitationRange[]
+precipitationByTypePast24Hours: RichPrecipitationRange[]
+precipitationByTypeNextHour: RichPrecipitationRange[]
+precipitationByTypeNext6Hours: RichPrecipitationRange[]
+precipitationByTypeNext24Hours: RichPrecipitationRange[]
+```
 
-### `RichWeatherAlert`
+`RichPrecipitationRange` contains `precipitationType`, `expectedMillimeters`, `expectedSnowMillimeters`, `minimumSnowMillimeters`, and `maximumSnowMillimeters`.
 
-| Property | Type |
-|---|---|
-| `id` | string? |
-| `areaName` | string? |
-| `area` | string? |
-| `description` | string? |
-| `phenomenon` | string? |
-| `source` | string? |
-| `eventSource` | string? |
-| `countryCode` | string? |
-| `detailsURL` | URL string? |
-| `attributionURL` | URL string? |
-| `effectiveAt` | date |
-| `expiresAt` | date |
-| `issuedAt` | date |
-| `eventStartsAt` | date? |
-| `eventEndsAt` | date? |
-| `severity` | `CodedValue` |
-| `significance` | `CodedValue` |
-| `urgency` | `CodedValue` |
-| `certainty` | `CodedValue` |
-| `importance` | `CodedValue` |
-| `messages` | `RichLocalizedMessage[]` |
+### Air quality and alerts
 
-### `RichLocalizedMessage`
+`RichAirQuality` contains `index`, optional `scale`, `categoryIndex`, `isSignificant`, `primaryPollutant`, `previousDayComparison`, and `pollutants`. Each pollutant has `pollutant`, `amount`, and `unit`.
 
-| Property | Type |
-|---|---|
-| `language` | string? |
-| `message` | string? |
+`RichWeatherAlert`:
 
-### `RichHourlyForecast`
+```text
+id: string?                        areaID: string?
+areaName: string?                  attributionURL: string?
+description: string?               eventToken: string?
+phenomenon: string?                source: string?
+eventSource: string?               countryCode: string?
+detailsURL: string?                effectiveAt: date
+expiresAt: date                    issuedAt: date
+eventStartsAt: date?               eventEndsAt: date?
+severity: CodedValue               significance: CodedValue
+urgency: CodedValue                certainty: CodedValue
+importance: CodedValue             responses: CodedValue[]
+area: string?                      eventTexts: RichLocalizedMessage[]
+```
 
-| Property | Type |
-|---|---|
-| `startsAt` | date |
-| `condition` | `WeatherCode` |
-| `daylight` | boolean |
-| `temperatureCelsius` | number |
-| `feelsLikeCelsius` | number |
-| `dewPointCelsius` | number |
-| `humidityPercent` | integer |
-| `cloudCoverPercent` | integer |
-| `uvIndex` | integer |
-| `visibilityMeters` | number |
-| `pressureMillibars` | number |
-| `windDirectionDegrees` | integer |
-| `windSpeedMetersPerSecond` | number |
-| `windGustMetersPerSecond` | number |
-| `precipitationChancePercent` | integer |
-| `precipitationType` | `CodedValue` |
-| `precipitationAmountMillimeters` | number |
-| `precipitationIntensityMillimetersPerHour` | number |
-| `snowfallAmountMillimeters` | number |
+`RichLocalizedMessage` contains optional `language` and `message`.
 
-### `RichDailyForecast`
+### Hourly, daily, and day-part forecasts
 
-| Property | Type |
-|---|---|
-| `startsAt` | date |
-| `endsAt` | date |
-| `condition` | `WeatherCode` |
-| `temperatureMinCelsius` | number |
-| `temperatureMaxCelsius` | number |
-| `humidityMinPercent` | integer |
-| `humidityMaxPercent` | integer |
-| `precipitationChancePercent` | integer |
-| `precipitationType` | `CodedValue` |
-| `precipitationAmountMillimeters` | number |
-| `snowfallAmountMillimeters` | number |
-| `uvIndexMax` | integer |
-| `windSpeedAverageMetersPerSecond` | number |
-| `windSpeedMaxMetersPerSecond` | number |
-| `windGustMaxMetersPerSecond` | number |
-| `visibilityMinMeters` | number |
-| `visibilityMaxMeters` | number |
-| `sunrise` | date? |
-| `sunset` | date? |
-| `moonrise` | date? |
-| `moonset` | date? |
-| `moonPhase` | `CodedValue` |
+`RichHourlyForecast`:
 
-### `RichMinuteForecast`
+```text
+startsAt: date                     condition: WeatherCode
+daylight: boolean                  temperatureCelsius: number
+feelsLikeCelsius: number           dewPointCelsius: number
+humidityPercent: integer           cloudCoverPercent: integer
+cloudCoverLowAltitudePercent: integer
+cloudCoverMidAltitudePercent: integer
+cloudCoverHighAltitudePercent: integer
+uvIndex: integer                   visibilityMeters: number
+pressureMillibars: number          pressureTrend: CodedValue
+windDirectionDegrees: integer      windSpeedMetersPerSecond: number
+windGustMetersPerSecond: number    precipitationChancePercent: integer
+precipitationType: CodedValue      precipitationAmountMillimeters: number
+precipitationIntensityMillimetersPerHour: number
+perceivedPrecipitationIntensityMillimetersPerHour: number
+snowfallAmountMillimeters: number
+snowfallIntensityMillimetersPerHour: number
+```
 
-| Property | Type |
-|---|---|
-| `startsAt` | date |
-| `precipitationChancePercent` | integer |
-| `precipitationIntensityMillimetersPerHour` | number |
+`RichDailyForecast`:
 
-### `RichDataNotice`
+```text
+startsAt: date                     endsAt: date
+condition: WeatherCode             temperatureMinCelsius: number
+temperatureMaxCelsius: number      humidityMinPercent: integer
+humidityMaxPercent: integer        precipitationChancePercent: integer
+precipitationType: CodedValue      precipitationAmountMillimeters: number
+precipitationByType: RichPrecipitationRange[]
+snowfallAmountMillimeters: number  uvIndexMax: integer
+windSpeedAverageMetersPerSecond: number
+windSpeedMaxMetersPerSecond: number
+windGustMaxMetersPerSecond: number visibilityMinMeters: number
+visibilityMaxMeters: number        sunrise: date?
+sunriseCivil: date?                sunriseNautical: date?
+sunriseAstronomical: date?         sunset: date?
+sunsetCivil: date?                 sunsetNautical: date?
+sunsetAstronomical: date?          solarMidnight: date?
+solarNoon: date?                   moonrise: date?
+moonset: date?                     moonPhase: CodedValue
+temperatureMaxAt: date?            temperatureMinAt: date?
+daytime: RichDayPartForecast?      overnight: RichDayPartForecast?
+restOfDay: RichDayPartForecast?
+```
 
-| Property | Type |
-|---|---|
-| `id` | string? |
-| `title` | string? |
-| `subtitle` | string? |
-| `symbolName` | string? |
-| `learnMoreURL` | URL string? |
+`RichDayPartForecast`:
+
+```text
+startsAt: date                     endsAt: date
+condition: WeatherCode             daylight: boolean
+cloudCoverPercent: integer         cloudCoverLowAltitudePercent: integer
+cloudCoverMidAltitudePercent: integer
+cloudCoverHighAltitudePercent: integer
+humidityPercent: integer           humidityMinPercent: integer
+humidityMaxPercent: integer        precipitationAmountMillimeters: number
+precipitationByType: RichPrecipitationRange[]
+precipitationChancePercent: integer
+precipitationType: CodedValue      snowfallAmountMillimeters: number
+temperatureMinCelsius: number      temperatureMaxCelsius: number
+temperatureApparentMinCelsius: number
+temperatureApparentMaxCelsius: number
+visibilityMinMeters: number        visibilityMaxMeters: number
+windDirectionDegrees: integer      windSpeedMetersPerSecond: number
+windSpeedMaxMetersPerSecond: number
+windGustMaxMetersPerSecond: number uvIndexMin: integer
+uvIndexMax: integer
+precipitationIntensityMaxMillimetersPerHour: number
+perceivedPrecipitationIntensityMaxMillimetersPerHour: number
+```
+
+### Next-hour precipitation
+
+`RichNextHourForecast` has optional `startsAt`/`endsAt`, plus `conditions`, `summaries`, and `minutes` arrays.
+
+`RichForecastCondition` contains `startsAt`, optional `endsAt`, `forecastToken`, `parameters`, `beginCondition`, and `endCondition`. Each parameter contains `type` and `date`.
+
+`RichForecastPeriodSummary` contains `startsAt`, optional `endsAt`, `condition`, `precipitationChancePercent`, and `precipitationIntensityMillimetersPerHour`.
+
+`RichMinuteForecast` contains `startsAt`, `precipitationChancePercent`, `precipitationIntensityMillimetersPerHour`, and `perceivedPrecipitationIntensityMillimetersPerHour`.
+
+### News, trends, history, and notices
+
+`RichNewsPlacement` contains `priority`, `placement`, and `articles`. Each `RichNewsArticle` has optional `id`, `locale`, and `headlineOverride`; arrays `supportedStorefronts`, `phenomena`, and `alertIDs`; and optional `callToAction` with optional `label` and `url`.
+
+`RichWeatherChanges` contains `forecastStartsAt`, `forecastEndsAt`, and `changes`. Each `RichTrendDeviation` has `forecastStartsAt`, `forecastEndsAt`, `maxTemperatureChange`, `minTemperatureChange`, `daytimePrecipitationChange`, and `nighttimePrecipitationChange`.
+
+`RichHistoricalComparison` contains `condition`, `currentValue`, `baselineValue`, `deviation`, `baselineType`, and optional `baselineStartsAt`.
+
+`RichDataNotice` has optional `id`, `title`, `subtitle`, `symbolName`, and `learnMoreURL`.
 
 ### Shared coded types
 
-`WeatherCode` contains `code: integer`, `name: string`, and `artwork: WeatherArtwork`. `WeatherArtwork` contains `kind` (`sfSymbol`), `name` (for example `cloud.bolt.rain.fill`), `renderingMode` (`multicolor`), and a cross-platform `emoji` fallback (for example `⛈️`). Native Apple clients can render the SF Symbol; terminals, browsers, chat, and other clients can render the emoji directly. `CodedValue` contains both the numeric `code` and normalized string `name` so consumers can preserve unknown future values.
+`CodedValue` always includes the decoded integer `code` and normalized `name`; unknown future values retain their code and use `unknown` as the name.
+
+`WeatherCode` adds `artwork`:
+
+```text
+kind: "sfSymbol"                  name: string
+renderingMode: "multicolor"       emoji: string
+```
+
+Native Apple clients can render the SF Symbol. Terminals, browsers, chat, and non-Apple clients can render the emoji.
 
 ## Schema-1 search result
 
-`forecast` and `at` return localized display values because Apple's Shortcuts action performs the lookup:
+The optional Shortcuts-backed `forecast` and `at` commands return localized display strings:
 
-| Property | Type |
-|---|---|
-| `schema` | integer (`1`) |
-| `source` | string (`Apple Weather`) |
-| `location` | string |
-| `condition` | string |
-| `temperature` | string |
-| `feelsLike` | string? |
-| `high` | string? |
-| `low` | string? |
-| `humidity` | string? |
-| `precipitationChance` | string? |
-| `windSpeed` | string? |
-| `uvIndex` | string? |
+```text
+schema: 1                          source: "Apple Weather"
+location: string                  condition: string
+temperature: string               feelsLike: string?
+high: string?                     low: string?
+humidity: string?                 precipitationChance: string?
+windSpeed: string?                uvIndex: string?
+```
 
-## `PreciseLocation`
-
-| Property | Type |
-|---|---|
-| `latitude` | number |
-| `longitude` | number |
-| `altitudeMeters` | number |
-| `horizontalAccuracyMeters` | number |
-| `measuredAt` | date |
-| `formattedAddress` | string? |
-| `street` | string? |
-| `city` | string? |
-| `region` | string? |
-| `postalCode` | string? |
-| `country` | string? |
-| `countryCode` | string? |
+`PreciseLocation` contains numeric `latitude`, `longitude`, `altitudeMeters`, `horizontalAccuracyMeters`, and `measuredAt`; optional `formattedAddress`, `street`, `city`, `region`, `postalCode`, `country`, and `countryCode`.
 
 ## Guidance for LLM/MCP integrations
 
-- Call `locations --cached` once to discover stable IDs without spending context on forecasts.
+- Call `locations --cached` once to discover stable IDs.
 - Use `show ID --cached` for a bounded default response.
-- Request only the horizon needed: `--hourly 6`, `--daily 3`, or `--minutes 12`.
-- Add `--alerts` only when complete alert text/metadata is needed; compact alert summaries are already present.
+- Use `--include` for exact sections and `--hourly`, `--daily`, or `--minutes` for bounded horizons.
+- Add `--alerts` only when complete alert records are required; compact summaries are already present.
 - Use `all --jsonl --cached` for streaming ingestion.
-- Reserve `--full` for archival/debugging or an MCP resource endpoint with pagination.
-- Treat stdout as the data channel and stderr as diagnostics. Successful JSON commands write no prose to stdout.
-- Cache by location `id` plus `current.asOf` or `fetchedAt`, not by array position.
-- Check `source.refresh.outcome` and each location's `expiresAt` before claiming data is live.
+- Reserve `--full` for archival/debugging or a paginated MCP resource.
+- Treat stdout as data and stderr as diagnostics.
+- Cache by location `id` plus `current.asOf` or `fetchedAt`, never array position.
+- Check `source.refresh.outcome` and `expiresAt` before describing data as live.

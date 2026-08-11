@@ -28,10 +28,10 @@ let package = Package(
                 "WeatherCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
-            exclude: ["Resources/schema-v2.json"],
+            exclude: ["Resources/schema-v2.json", "Resources/schema-v3.json"],
             resources: [
                 .copy("Resources/apple-weather-cli.shortcut"),
-                .copy("Resources/schema-v3.json"),
+                .copy("Resources/schema-v4.json"),
             ]
         ),
         .executableTarget(
