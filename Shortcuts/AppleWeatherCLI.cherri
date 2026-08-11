@@ -1,0 +1,25 @@
+#include 'actions/location'
+
+#define name Apple Weather CLI
+#define color lightBlue
+#define glyph cloud
+#define inputs text
+#define outputs text
+
+@weather = getCurrentWeather()
+if ShortcutInput {
+    @weather = getCurrentWeather("{ShortcutInput}")
+}
+
+const location = getWeatherDetail(@weather, "Location")
+const condition = getWeatherDetail(@weather, "Condition")
+const temperature = getWeatherDetail(@weather, "Temperature")
+const feelsLike = getWeatherDetail(@weather, "Feels Like")
+const high = getWeatherDetail(@weather, "High")
+const low = getWeatherDetail(@weather, "Low")
+const humidity = getWeatherDetail(@weather, "Humidity")
+const precipitationChance = getWeatherDetail(@weather, "Precipitation Chance")
+const windSpeed = getWeatherDetail(@weather, "Wind Speed")
+const uvIndex = getWeatherDetail(@weather, "UV Index")
+
+output("schema=1\nlocation={location}\ncondition={condition}\ntemperature={temperature}\nfeelsLike={feelsLike}\nhigh={high}\nlow={low}\nhumidity={humidity}\nprecipitationChance={precipitationChance}\nwindSpeed={windSpeed}\nuvIndex={uvIndex}")

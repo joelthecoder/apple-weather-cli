@@ -1,0 +1,5 @@
+.build/
+.swiftpm/
+.DS_Store
+*.shortcut.plist
+Shortcuts/*_processed.cherri
