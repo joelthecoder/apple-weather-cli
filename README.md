@@ -7,12 +7,34 @@
 Native Apple Weather data for scripts, agents, and the terminal. No API key, JWT, developer account, or third-party weather service.
 
 ```console
-$ apple-weather current --format text
-Sunmere
-Cloudy  17°C
-Feels 17°C  H 21°C  L 13°C
-Rain 85%  •  Wind 20 km/h  •  Humidity 74%  •  UV 4
-⚠︎ Yellow Watch - Severe Thunderstorm
+$ apple-weather current --format json --pretty | jq '.location | {location, current}'
+{
+  "location": {
+    "latitude": 46.123,
+    "longitude": -80.568,
+    "name": "Sunmere",
+    "timeZone": "America/Toronto"
+  },
+  "current": {
+    "asOf": "2026-08-11T18:26:28Z",
+    "condition": {
+      "artwork": {
+        "kind": "sfSymbol",
+        "name": "cloud.fill",
+        "renderingMode": "multicolor"
+      },
+      "code": 5,
+      "name": "cloudy"
+    },
+    "feelsLikeCelsius": 16.4,
+    "humidityPercent": 77,
+    "precipitationIntensityMillimetersPerHour": 0,
+    "temperatureCelsius": 16.2,
+    "uvIndex": 3,
+    "windGustMetersPerSecond": 2.5,
+    "windSpeedMetersPerSecond": 1.6
+  }
+}
 ```
 
 The project is named `apple-weather-cli`; its executable is deliberately the shorter `apple-weather`. The command describes the data source, is pleasant to type, and avoids colliding with existing Homebrew commands named `weather`.
