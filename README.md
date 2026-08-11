@@ -41,7 +41,56 @@ apple-weather --cached | jq '{
 
 The top-level `schemaVersion` is currently `2`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
 
-Apple's animated Weather backgrounds are private rendering assets, not stable payload URLs. The JSON therefore returns native multicolor SF Symbol metadata rather than inventing or scraping artwork.
+### Condition artwork
+
+Apple's animated Weather backgrounds are private rendering assets, not stable payload URLs. The JSON therefore returns native SF Symbol metadata rather than inventing a URL or copying private artwork:
+
+```json
+{
+  "code": 30,
+  "name": "thunderstorms",
+  "artwork": {
+    "kind": "sfSymbol",
+    "name": "cloud.bolt.rain.fill",
+    "renderingMode": "multicolor"
+  }
+}
+```
+
+- `code` is Apple's decoded numeric weather-condition value. Preserve it so future unknown values remain distinguishable.
+- `name` is the CLI's stable, script-friendly condition name.
+- `artwork.kind` identifies the asset system; it is currently always `sfSymbol`.
+- `artwork.name` is passed directly to `Image(systemName:)` in SwiftUI or `NSImage(systemSymbolName:accessibilityDescription:)` in AppKit.
+- `artwork.renderingMode` requests the symbol's native multicolor palette. The OS supplies the vector artwork, so it remains sharp and can improve with macOS without a CLI update.
+
+The same condition can use day and night artwork. Use the supplied value instead of deriving one from `name`:
+
+| Conditions | Day artwork | Night artwork |
+|---|---|---|
+| `clear`, `hot` | `sun.max.fill` | `moon.stars.fill` |
+| `mostlyClear` | `sun.max.fill` | `moon.fill` |
+| `partlyCloudy`, `mostlyCloudy` | `cloud.sun.fill` | `cloud.moon.fill` |
+| `drizzle`, `sunShowers` | `cloud.sun.rain.fill` | `cloud.moon.rain.fill` |
+
+All condition variants currently decoded are:
+
+| Conditions | Artwork |
+|---|---|
+| `cloudy` | `cloud.fill` |
+| `rain`, `heavyRain` | `cloud.rain.fill` |
+| `freezingDrizzle`, `freezingRain`, `sleet`, `wintryMix` | `cloud.sleet.fill` |
+| `flurries`, `snow`, `heavySnow`, `sunFlurries` | `cloud.snow.fill` |
+| `blizzard`, `blowingSnow` | `wind.snow` |
+| `isolatedThunderstorms`, `scatteredThunderstorms`, `strongStorms`, `thunderstorms` | `cloud.bolt.rain.fill` |
+| `tropicalStorm`, `hurricane` | `hurricane` |
+| `foggy` | `cloud.fog.fill` |
+| `haze`, `smoky` | `sun.haze.fill` |
+| `windy`, `breezy`, `blowingDust` | `wind` |
+| `hail` | `cloud.hail.fill` |
+| `frigid` | `thermometer.snowflake` |
+| an unknown future condition | `cloud.fill` fallback |
+
+These are compact, semantic condition icons—not the full-screen animated scene shown by Weather.app. Non-Apple clients can treat `artwork.name` as a semantic identifier and map it to their own icon set.
 
 ## Requirements
 
@@ -50,7 +99,7 @@ Apple's animated Weather backgrounds are private rendering assets, not stable pa
 - macOS 13 Ventura or newer; the cache decoder is currently verified against Weather 6.0 on macOS 26.3.
 - Apple's built-in Weather app, opened at least once so its local cache exists.
 - Network access when requesting a refresh.
-- Location Services permission for **Apple Weather Location** only when `location`, `current --locate`, or `all --include-precise-location` is used.
+- Location Services permission for **apple-weather-cli** only when `location`, `current --locate`, or `all --include-precise-location` is used.
 - Shortcuts is optional and used only by `forecast` and `at` for uncached searches.
 
 Weather's local storage is an undocumented implementation detail and can change in a macOS update. The CLI reports `isPrivateImplementation: true` in every rich response instead of pretending this is a public contract.
