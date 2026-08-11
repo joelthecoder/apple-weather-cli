@@ -18,7 +18,54 @@ struct WeatherCacheDecoderTests {
         #expect(report.location.name == "Sunmere")
         #expect(report.current?.condition.name == "thunderstorms")
         #expect(report.current?.condition.artwork.name == "cloud.bolt.rain.fill")
+        #expect(report.current?.condition.artwork.emoji == "⛈️")
         #expect(report.current?.daylight == true)
+    }
+
+    @Test("Provides a portable emoji for every decoded condition")
+    func conditionEmoji() throws {
+        let expected = [
+            "☀️", "🌨️", "💨", "🌨️", "💨", "☁️", "🌦️", "🌨️", "🌫️", "❄️",
+            "❄️", "🥶", "🌨️", "🌫️", "🌧️", "🌨️", "🥵", "🌀", "⛈️", "🌤️",
+            "🌤️", "🌤️", "🌧️", "⛈️", "❄️", "🌫️", "🌨️", "⛈️", "🌨️", "🌦️",
+            "⛈️", "🌀", "💨", "❄️",
+        ]
+
+        for (rawCondition, emoji) in expected.enumerated() {
+            let report = try WeatherCacheDecoder().decode(
+                minimalWeather(condition: UInt8(rawCondition)),
+                latitude: 46.12,
+                longitude: -80.57,
+                timeZone: "America/Toronto",
+                fallbackName: "Sunmere"
+            )
+            #expect(report.current?.condition.artwork.emoji == emoji)
+        }
+
+        let nightExpected: [(condition: UInt8, emoji: String)] = [
+            (0, "🌙"), (6, "🌦️"), (16, "🥵"), (19, "🌙"), (20, "☁️"), (21, "☁️"),
+            (29, "🌦️"),
+        ]
+        for expected in nightExpected {
+            let report = try WeatherCacheDecoder().decode(
+                minimalWeather(condition: expected.condition, daylight: false),
+                latitude: 46.12,
+                longitude: -80.57,
+                timeZone: "America/Toronto",
+                fallbackName: "Sunmere"
+            )
+            #expect(report.current?.condition.artwork.emoji == expected.emoji)
+        }
+
+        let unknown = try WeatherCacheDecoder().decode(
+            minimalWeather(condition: 255),
+            latitude: 46.12,
+            longitude: -80.57,
+            timeZone: "America/Toronto",
+            fallbackName: "Sunmere"
+        )
+        #expect(unknown.current?.condition.name == "unknown")
+        #expect(unknown.current?.condition.artwork.emoji == "🌡️")
     }
 
     @Test("Precise location marks and enriches the nearest cached place")
@@ -73,7 +120,7 @@ struct WeatherCacheDecoderTests {
         )
     }
 
-    private func minimalWeather() -> Data {
+    private func minimalWeather(condition: UInt8 = 30, daylight: Bool = true) -> Data {
         var data = Data(repeating: 0, count: 54)
         write(UInt32(12), at: 0, to: &data)
 
@@ -96,8 +143,8 @@ struct WeatherCacheDecoderTests {
         write(UInt16(9), at: 42, to: &data)
         write(Int32(20), at: 44, to: &data)
         write(UInt32(1_786_468_800), at: 48, to: &data)
-        write(UInt8(30), at: 52, to: &data)
-        write(UInt8(1), at: 53, to: &data)
+        write(condition, at: 52, to: &data)
+        write(UInt8(daylight ? 1 : 0), at: 53, to: &data)
         return data
     }
 

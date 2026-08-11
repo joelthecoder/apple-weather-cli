@@ -11,10 +11,22 @@ struct WeatherCommand: ParsableCommand {
         case text
     }
 
+    enum UnitSystem: String, CaseIterable, ExpressibleByArgument {
+        case metric
+        case imperial
+
+        var weatherUnits: WeatherUnitSystem {
+            switch self {
+            case .metric: .metric
+            case .imperial: .imperial
+            }
+        }
+    }
+
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.3.0",
+        version: "0.4.0",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -50,6 +62,9 @@ struct WeatherCommand: ParsableCommand {
 
         @Option(name: .long, help: "Output format: auto, json, or text.")
         var format: OutputFormat = .auto
+
+        @Option(name: .long, help: "Text display units: metric or imperial.")
+        var units: UnitSystem = .metric
 
         @Flag(name: .long, help: "Disable ANSI colors in text output.")
         var noColor = false
@@ -281,12 +296,12 @@ extension WeatherCommand {
 
     struct Schema: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Print the bundled JSON Schema for schema-v2 command output."
+            abstract: "Print the bundled JSON Schema for schema-v3 command output."
         )
 
         mutating func run() throws {
             guard
-                let resource = Bundle.module.url(forResource: "schema-v2", withExtension: "json")
+                let resource = Bundle.module.url(forResource: "schema-v3", withExtension: "json")
             else { throw ValidationError("The bundled JSON Schema is missing.") }
             print(try String(contentsOf: resource, encoding: .utf8), terminator: "")
         }
@@ -423,7 +438,13 @@ private func emitDetail(
         let hasColor =
             !options.noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
             && isTerminal
-        print(RichCurrentRenderer().render(weather, color: hasColor))
+        print(
+            RichCurrentRenderer().render(
+                weather,
+                color: hasColor,
+                units: options.units.weatherUnits
+            )
+        )
     } else if options.full {
         let selected = RichWeatherDocument(
             generatedAt: document.generatedAt,
@@ -516,29 +537,29 @@ private struct LocationIndexRenderer {
 }
 
 private struct RichCurrentRenderer {
-    func render(_ weather: RichLocationWeather, color: Bool) -> String {
+    func render(
+        _ weather: RichLocationWeather,
+        color: Bool,
+        units: WeatherUnitSystem = .metric
+    ) -> String {
         guard let current = weather.current else { return "Current conditions unavailable" }
         let today = weather.daily.first
         let name = weather.location.name ?? weather.location.formattedAddress ?? "Current Location"
         let condition = humanize(current.condition.name)
-        let high = today.map { degrees($0.temperatureMaxCelsius) } ?? "—"
-        let low = today.map { degrees($0.temperatureMinCelsius) } ?? "—"
+        let formatter = WeatherUnitFormatter(units: units)
+        let high = today.map { formatter.temperature(celsius: $0.temperatureMaxCelsius) } ?? "—"
+        let low = today.map { formatter.temperature(celsius: $0.temperatureMinCelsius) } ?? "—"
         let rain = today?.precipitationChancePercent ?? 0
-        let wind = Int((current.windSpeedMetersPerSecond * 3.6).rounded())
         let warning = weather.alerts.first?.description.map { "⚠︎ \($0)" }
         let lines = [
             name,
-            "\(condition)  \(degrees(current.temperatureCelsius))",
-            "Feels \(degrees(current.feelsLikeCelsius))  H \(high)  L \(low)",
-            "Rain \(rain)%  •  Wind \(wind) km/h  •  Humidity \(current.humidityPercent)%  •  UV \(current.uvIndex)",
+            "\(current.condition.artwork.emoji) \(condition)  \(formatter.temperature(celsius: current.temperatureCelsius))",
+            "Feels \(formatter.temperature(celsius: current.feelsLikeCelsius))  H \(high)  L \(low)",
+            "Rain \(rain)%  •  Wind \(formatter.windSpeed(metersPerSecond: current.windSpeedMetersPerSecond))  •  Humidity \(current.humidityPercent)%  •  UV \(current.uvIndex)",
             warning,
         ].compactMap { $0 }
         guard color else { return lines.joined(separator: "\n") }
         return "\u{001B}[1;36m\(lines[0])\u{001B}[0m\n" + lines.dropFirst().joined(separator: "\n")
-    }
-
-    private func degrees(_ value: Double) -> String {
-        "\(Int(value.rounded()))°C"
     }
 
     private func humanize(_ value: String) -> String {

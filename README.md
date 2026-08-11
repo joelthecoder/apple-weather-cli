@@ -19,6 +19,7 @@ $ apple-weather current --format json --pretty | jq '.location | {location, curr
     "asOf": "2026-08-11T18:26:28Z",
     "condition": {
       "artwork": {
+        "emoji": "☁️",
         "kind": "sfSymbol",
         "name": "cloud.fill",
         "renderingMode": "multicolor"
@@ -49,7 +50,7 @@ Plain `apple-weather` shows the current cached place in a terminal and emits a c
 - air-quality index and individual pollutants;
 - sunrise, sunset, moon data, wind, visibility, pressure, snowfall, and precipitation totals;
 - location names, coordinates, time zones, cache freshness, and refresh outcome;
-- an SF Symbol name for each condition, such as `cloud.bolt.rain.fill`.
+- native SF Symbol metadata and a portable emoji for every condition.
 
 ```bash
 apple-weather --cached | jq '{
@@ -57,21 +58,23 @@ apple-weather --cached | jq '{
   temperature: .location.current.temperatureCelsius,
   condition: .location.current.condition.name,
   artwork: .location.current.condition.artwork.name,
+  emoji: .location.current.condition.artwork.emoji,
   alerts: [.location.alerts[].description]
 }'
 ```
 
-The top-level `schemaVersion` is currently `2`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
+The top-level `schemaVersion` is currently `3`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
 
 ### Condition artwork
 
-Apple's animated Weather backgrounds are private rendering assets, not stable payload URLs. The JSON therefore returns native SF Symbol metadata rather than inventing a URL or copying private artwork:
+Apple's animated Weather backgrounds are private rendering assets, not stable payload URLs. The JSON therefore returns native SF Symbol metadata plus a cross-platform Unicode fallback rather than inventing a URL or copying private artwork:
 
 ```json
 {
   "code": 30,
   "name": "thunderstorms",
   "artwork": {
+    "emoji": "⛈️",
     "kind": "sfSymbol",
     "name": "cloud.bolt.rain.fill",
     "renderingMode": "multicolor"
@@ -84,35 +87,37 @@ Apple's animated Weather backgrounds are private rendering assets, not stable pa
 - `artwork.kind` identifies the asset system; it is currently always `sfSymbol`.
 - `artwork.name` is passed directly to `Image(systemName:)` in SwiftUI or `NSImage(systemSymbolName:accessibilityDescription:)` in AppKit.
 - `artwork.renderingMode` requests the symbol's native multicolor palette. The OS supplies the vector artwork, so it remains sharp and can improve with macOS without a CLI update.
+- `artwork.emoji` is the portable fallback for terminals, browsers, chat, reports, and non-Apple clients. Its appearance follows the consumer's emoji font.
 
 The same condition can use day and night artwork. Use the supplied value instead of deriving one from `name`:
 
-| Conditions | Day artwork | Night artwork |
-|---|---|---|
-| `clear`, `hot` | `sun.max.fill` | `moon.stars.fill` |
-| `mostlyClear` | `sun.max.fill` | `moon.fill` |
-| `partlyCloudy`, `mostlyCloudy` | `cloud.sun.fill` | `cloud.moon.fill` |
-| `drizzle`, `sunShowers` | `cloud.sun.rain.fill` | `cloud.moon.rain.fill` |
+| Conditions | Day artwork | Night artwork | Day/night emoji |
+|---|---|---|---|
+| `clear` | `sun.max.fill` | `moon.stars.fill` | ☀️ / 🌙 |
+| `hot` | `sun.max.fill` | `moon.stars.fill` | 🥵 / 🥵 |
+| `mostlyClear` | `sun.max.fill` | `moon.fill` | 🌤️ / 🌙 |
+| `partlyCloudy`, `mostlyCloudy` | `cloud.sun.fill` | `cloud.moon.fill` | 🌤️ / ☁️ |
+| `drizzle`, `sunShowers` | `cloud.sun.rain.fill` | `cloud.moon.rain.fill` | 🌦️ / 🌦️ |
 
 All condition variants currently decoded are:
 
-| Conditions | Artwork |
-|---|---|
-| `cloudy` | `cloud.fill` |
-| `rain`, `heavyRain` | `cloud.rain.fill` |
-| `freezingDrizzle`, `freezingRain`, `sleet`, `wintryMix` | `cloud.sleet.fill` |
-| `flurries`, `snow`, `heavySnow`, `sunFlurries` | `cloud.snow.fill` |
-| `blizzard`, `blowingSnow` | `wind.snow` |
-| `isolatedThunderstorms`, `scatteredThunderstorms`, `strongStorms`, `thunderstorms` | `cloud.bolt.rain.fill` |
-| `tropicalStorm`, `hurricane` | `hurricane` |
-| `foggy` | `cloud.fog.fill` |
-| `haze`, `smoky` | `sun.haze.fill` |
-| `windy`, `breezy`, `blowingDust` | `wind` |
-| `hail` | `cloud.hail.fill` |
-| `frigid` | `thermometer.snowflake` |
-| an unknown future condition | `cloud.fill` fallback |
+| Conditions | SF Symbol | Emoji |
+|---|---|---|
+| `cloudy` | `cloud.fill` | ☁️ |
+| `rain`, `heavyRain` | `cloud.rain.fill` | 🌧️ |
+| `freezingDrizzle`, `freezingRain`, `sleet`, `wintryMix` | `cloud.sleet.fill` | ❄️ |
+| `flurries`, `snow`, `heavySnow`, `sunFlurries` | `cloud.snow.fill` | 🌨️ |
+| `blizzard`, `blowingSnow` | `wind.snow` | 🌨️ |
+| `isolatedThunderstorms`, `scatteredThunderstorms`, `strongStorms`, `thunderstorms` | `cloud.bolt.rain.fill` | ⛈️ |
+| `tropicalStorm`, `hurricane` | `hurricane` | 🌀 |
+| `foggy` | `cloud.fog.fill` | 🌫️ |
+| `haze`, `smoky` | `sun.haze.fill` | 🌫️ |
+| `windy`, `breezy`, `blowingDust` | `wind` | 💨 |
+| `hail` | `cloud.hail.fill` | 🌨️ |
+| `frigid` | `thermometer.snowflake` | 🥶 |
+| an unknown future condition | `cloud.fill` fallback | 🌡️ |
 
-These are compact, semantic condition icons—not the full-screen animated scene shown by Weather.app. Non-Apple clients can treat `artwork.name` as a semantic identifier and map it to their own icon set.
+These are compact, semantic condition icons—not the full-screen animated scene shown by Weather.app. Non-Apple clients can render `artwork.emoji` directly or map the stable condition `name` to their own icon set.
 
 ## Requirements
 
@@ -193,7 +198,8 @@ apple-weather show Vancouver --cached
 
 # Explicit current-location views
 apple-weather current
-apple-weather current --format text --no-color
+apple-weather current --format text --units metric
+apple-weather current --format text --units imperial
 apple-weather current --hourly 6 --daily 3 --pretty
 
 # Ask macOS for an exact current coordinate and reverse-geocoded address
@@ -209,12 +215,14 @@ apple-weather at '48.857, 2.352' --format json --pretty
 apple-weather doctor
 
 # Machine-readable schema for MCP/tool generation and validation
-apple-weather schema > schema-v2.json
+apple-weather schema > schema-v3.json
 ```
 
 `show Sunmere` can be ambiguous when Weather contains Current Location, Home, and a saved Sunmere. `locations` prints IDs such as `46.230,-80.670`; passing that ID selects exactly one record. `show --lat 49.260 --lon=-123.114` also selects the nearest cached coordinate. Use `at 'latitude, longitude'` for a coordinate not in the cache.
 
-For command-by-command response shapes, every JSON property, and LLM/MCP guidance, see [`Documentation/JSON.md`](Documentation/JSON.md). The same compact contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v2.json) or from `apple-weather schema`.
+For command-by-command response shapes, every JSON property, and LLM/MCP guidance, see [`Documentation/JSON.md`](Documentation/JSON.md). The same compact contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v3.json) or from `apple-weather schema`.
+
+Human-readable output uses the same portable condition emoji and `--units metric|imperial` controls its temperature and wind values. Machine JSON remains canonical SI with unit-bearing names such as `temperatureCelsius` and `windSpeedMetersPerSecond`, so a flag can never silently change a property's meaning.
 
 Precise location is opt-in because it can expose a street address. Without that flag, the CLI only returns Weather's rounded forecast coordinates. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
 
@@ -249,7 +257,7 @@ apple-weather
 ├── hidden Weather refresh request
 ├── typed, read-only SQLite cache repository
 │   └── WeatherKit v2 FlatBuffer decoder
-├── schema-v2 Codable JSON models
+├── schema-v3 Codable JSON models
 ├── optional Core Location helper app
 └── optional Shortcuts bridge for arbitrary place search
 ```

@@ -263,9 +263,34 @@ public struct WeatherCacheDecoder: Sendable {
             artwork: WeatherArtwork(
                 kind: "sfSymbol",
                 name: symbolName(for: condition, daylight: daylight),
-                renderingMode: "multicolor"
+                renderingMode: "multicolor",
+                emoji: emoji(for: condition, daylight: daylight)
             )
         )
+    }
+
+    private func emoji(for condition: String, daylight: Bool) -> String {
+        switch condition {
+        case "clear": daylight ? "☀️" : "🌙"
+        case "hot": "🥵"
+        case "mostlyClear": daylight ? "🌤️" : "🌙"
+        case "partlyCloudy", "mostlyCloudy": daylight ? "🌤️" : "☁️"
+        case "cloudy": "☁️"
+        case "drizzle", "sunShowers": "🌦️"
+        case "rain", "heavyRain": "🌧️"
+        case "freezingDrizzle", "freezingRain", "sleet", "wintryMix": "❄️"
+        case "flurries", "snow", "heavySnow", "sunFlurries", "blizzard", "blowingSnow":
+            "🌨️"
+        case "isolatedThunderstorms", "scatteredThunderstorms", "strongStorms",
+            "thunderstorms":
+            "⛈️"
+        case "tropicalStorm", "hurricane": "🌀"
+        case "foggy", "haze", "smoky": "🌫️"
+        case "windy", "breezy", "blowingDust": "💨"
+        case "hail": "🌨️"
+        case "frigid": "🥶"
+        default: "🌡️"
+        }
     }
 
     private func symbolName(for condition: String, daylight: Bool) -> String {

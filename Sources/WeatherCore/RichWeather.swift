@@ -11,7 +11,7 @@ public struct RichWeatherDocument: Codable, Sendable {
         refresh: RichWeatherRefresh? = nil,
         locations: [RichLocationWeather]
     ) {
-        schemaVersion = 2
+        schemaVersion = 3
         self.generatedAt = generatedAt
         source = RichWeatherSource(refresh: refresh)
         self.locations = locations
@@ -237,6 +237,7 @@ public struct WeatherArtwork: Codable, Sendable {
     public let kind: String
     public let name: String
     public let renderingMode: String
+    public let emoji: String
 }
 
 public struct CodedValue: Codable, Sendable {

@@ -16,7 +16,7 @@ flowchart LR
     REPO -->|filename + request URL| FILES
     FILES --> FBR[Bounds-checked FlatBufferReader]
     FBR --> DECODER[WeatherCacheDecoder]
-    DECODER --> MODEL[Typed Swift schema-v2 models]
+    DECODER --> MODEL[Typed Swift schema-v3 models]
     MODEL --> PROJECTION[summary / detail / full projections]
     PROJECTION --> JSON[JSON, JSONL, or terminal text]
 
@@ -85,7 +85,7 @@ apple-weather all --include-precise-location
 
 Those commands launch the ad-hoc-signed `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. The helper requests one location, reverse-geocodes it, writes a temporary JSON response, and exits.
 
-An arbitrary uncached coordinate cannot be turned into a rich cache payload without WeatherKit authorization. `apple-weather at` therefore reverse-geocodes the coordinate with Core Location and passes the resulting address to the optional built-in Weather action in Shortcuts. That path returns the smaller schema-1 search result. Once Weather.app itself caches that place, the rich schema-2 path can expose it.
+An arbitrary uncached coordinate cannot be turned into a rich cache payload without WeatherKit authorization. `apple-weather at` therefore reverse-geocodes the coordinate with Core Location and passes the resulting address to the optional built-in Weather action in Shortcuts. That path returns the smaller schema-1 search result. Once Weather.app itself caches that place, the rich schema-3 path can expose it.
 
 ## 5. Output projections
 

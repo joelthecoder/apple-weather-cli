@@ -1,12 +1,14 @@
 # JSON and MCP reference
 
-This document is the property catalog for `apple-weather` 0.3.x. All rich commands emit `schemaVersion: 2`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
+This document is the property catalog for `apple-weather` 0.4.x. All rich commands emit `schemaVersion: 3`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
 
-The bundled [JSON Schema](../Sources/WeatherCLI/Resources/schema-v2.json) can be printed without reading weather data:
+The bundled [JSON Schema](../Sources/WeatherCLI/Resources/schema-v3.json) can be printed without reading weather data:
 
 ```bash
-apple-weather schema > schema-v2.json
+apple-weather schema > schema-v3.json
 ```
+
+Schema v3 adds the required `WeatherArtwork.emoji` fallback. The immutable [schema-v2 contract](../Sources/WeatherCLI/Resources/schema-v2.json) remains in the repository for consumers pinned to 0.3.x; `apple-weather schema` always prints the current contract.
 
 ## Command shapes
 
@@ -23,15 +25,15 @@ apple-weather schema > schema-v2.json
 | `apple-weather at 'LAT, LON'` | `WeatherReport` (`schema: 1`) | very small | Uncached coordinate |
 | `apple-weather location` | `PreciseLocation` | very small/private | Opt-in device location |
 
-Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference.
+Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference or `--units`. The `--units metric|imperial` option affects human-readable text only.
 
 ## Common envelope
 
-Every schema-2 document has:
+Every schema-3 document has:
 
 | Property | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | integer | Always `2` for rich/cache output. |
+| `schemaVersion` | integer | Always `3` for rich/cache output. |
 | `generatedAt` | date | When the CLI produced the projection. |
 | `source` | `RichWeatherSource` | Provenance and refresh metadata. |
 
@@ -343,7 +345,7 @@ Adds `locations: WeatherLocationSummary[]` to the common envelope.
 
 ### Shared coded types
 
-`WeatherCode` contains `code: integer`, `name: string`, and `artwork: WeatherArtwork`. `WeatherArtwork` contains `kind` (`sfSymbol`), `name` (for example `cloud.bolt.rain.fill`), and `renderingMode` (`multicolor`). `CodedValue` contains both the numeric `code` and normalized string `name` so consumers can preserve unknown future values.
+`WeatherCode` contains `code: integer`, `name: string`, and `artwork: WeatherArtwork`. `WeatherArtwork` contains `kind` (`sfSymbol`), `name` (for example `cloud.bolt.rain.fill`), `renderingMode` (`multicolor`), and a cross-platform `emoji` fallback (for example `⛈️`). Native Apple clients can render the SF Symbol; terminals, browsers, chat, and other clients can render the emoji directly. `CodedValue` contains both the numeric `code` and normalized string `name` so consumers can preserve unknown future values.
 
 ## Schema-1 search result
 
