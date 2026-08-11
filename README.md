@@ -217,7 +217,7 @@ make install     # install binary, resources, and location helper
 
 Tests use Swift Testing's suites, parameterized tests, and `#expect`. Live Weather is not required by the unit suite; FlatBuffer fixtures are constructed in memory.
 
-To rebuild the optional bridge after editing [`Shortcuts/AppleWeatherCLI.cherri`](Shortcuts/AppleWeatherCLI.cherri):
+To rebuild the optional bridge after editing [`Shortcuts/apple-weather-cli.cherri`](Shortcuts/apple-weather-cli.cherri):
 
 ```bash
 make shortcut

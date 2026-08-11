@@ -1,7 +1,7 @@
 #include 'actions/location'
 #include 'actions/text'
 
-#define name AppleWeatherCLI
+#define name apple-weather-cli
 #define color lightBlue
 #define glyph cloud
 #define inputs text

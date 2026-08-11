@@ -25,7 +25,7 @@ struct ShortcutClientTests {
         let output = try ShortcutClient(runner: runner).fetch(location: nil)
 
         #expect(output == "payload")
-        #expect(runner.arguments == ["run", "AppleWeatherCLI"])
+        #expect(runner.arguments == ["run", "apple-weather-cli"])
     }
 
     @Test("Passes a requested location as a temporary text file")
@@ -35,7 +35,7 @@ struct ShortcutClientTests {
         )
         _ = try ShortcutClient(runner: runner).fetch(location: "Sunmere, ON")
 
-        #expect(runner.arguments.prefix(3) == ["run", "AppleWeatherCLI", "--input-path"])
+        #expect(runner.arguments.prefix(3) == ["run", "apple-weather-cli", "--input-path"])
         #expect(runner.arguments.count == 4)
         #expect(!FileManager.default.fileExists(atPath: runner.arguments[3]))
     }
@@ -57,7 +57,7 @@ struct ShortcutClientTests {
         let runner = RecordingRunner(
             result: CommandResult(
                 status: 0,
-                standardOutput: "AppleWeatherCLI\nSomething Else\n",
+                standardOutput: "apple-weather-cli\nSomething Else\n",
                 standardError: ""
             )
         )

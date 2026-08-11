@@ -29,7 +29,7 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
             resources: [
-                .copy("Resources/AppleWeatherCLI.shortcut"),
+                .copy("Resources/apple-weather-cli.shortcut"),
                 .copy("Resources/schema-v2.json"),
             ]
         ),

@@ -300,7 +300,7 @@ extension WeatherCommand {
         mutating func run() throws {
             guard
                 let resource = Bundle.module.url(
-                    forResource: "AppleWeatherCLI", withExtension: "shortcut"
+                    forResource: "apple-weather-cli", withExtension: "shortcut"
                 )
             else {
                 throw ValidationError("The bundled shortcut is missing. Reinstall apple-weather.")
@@ -311,7 +311,7 @@ extension WeatherCommand {
             guard result.status == 0 else {
                 throw ValidationError("Could not open the shortcut in Shortcuts.app.")
             }
-            print("Import or replace 'AppleWeatherCLI', then run: apple-weather doctor")
+            print("Import 'apple-weather-cli', then run: apple-weather doctor")
         }
     }
 
@@ -326,7 +326,7 @@ extension WeatherCommand {
             if FileManager.default.isExecutableFile(atPath: "/usr/bin/shortcuts"),
                 try ShortcutClient(runner: ProcessRunner()).isInstalled()
             {
-                print("✓ Optional AppleWeatherCLI search bridge installed")
+                print("✓ Optional apple-weather-cli search bridge installed")
             } else {
                 print("○ Optional search/coordinate bridge not installed")
             }

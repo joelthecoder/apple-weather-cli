@@ -27,9 +27,9 @@ icons: ## Build the legacy macOS ICNS from the 1024px SVG (requires librsvg)
 	sh ./scripts/build-icons.sh
 
 shortcut: ## Rebuild and sign the bridge (requires Cherri)
-	$(CHERRI) Shortcuts/AppleWeatherCLI.cherri --share=anyone --derive-uuids
-	install -m 644 "Shortcuts/AppleWeatherCLI.shortcut" "Sources/WeatherCLI/Resources/AppleWeatherCLI.shortcut"
-	rm -f "Shortcuts/AppleWeatherCLI.plist" "Shortcuts/AppleWeatherCLI_processed.cherri" "Shortcuts/AppleWeatherCLI.shortcut"
+	$(CHERRI) Shortcuts/apple-weather-cli.cherri --share=anyone --derive-uuids
+	install -m 644 "Shortcuts/apple-weather-cli.shortcut" "Sources/WeatherCLI/Resources/apple-weather-cli.shortcut"
+	rm -f "Shortcuts/apple-weather-cli.plist" "Shortcuts/apple-weather-cli_processed.cherri" "Shortcuts/apple-weather-cli.shortcut"
 
 check: lint test ## Run every repository check
 
