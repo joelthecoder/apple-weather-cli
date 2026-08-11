@@ -28,7 +28,7 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.7.2",
+        version: "0.7.3",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -131,13 +131,16 @@ extension WeatherCommand {
         )
         var locate = true
 
+        @Flag(name: .long, help: "Ignore the five-minute current-location cache.")
+        var freshLocation = false
+
         mutating func run() throws {
             var document = try loadCachedWeather(options.cache)
             var requestCoordinates: [(latitude: Double, longitude: Double)]?
             if locate {
                 let precise = try PreciseLocationClient(runner: ProcessRunner()).locate(
-                    includeAddress: false)
-                document = document.includingPreciseLocation(precise, includeAddress: false)
+                    maxAge: freshLocation ? 0 : 300)
+                document = document.includingPreciseLocation(precise)
                 requestCoordinates = [(precise.latitude, precise.longitude)]
             }
             let selected = try selectWeather(in: document)

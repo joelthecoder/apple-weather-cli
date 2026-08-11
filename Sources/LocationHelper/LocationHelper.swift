@@ -102,7 +102,15 @@ private final class Locator: NSObject, @preconcurrency CLLocationManagerDelegate
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         case .authorized, .authorizedAlways:
-            manager.requestLocation()
+            if let recent = manager.location,
+                recent.horizontalAccuracy >= 0,
+                Date.now.timeIntervalSince(recent.timestamp) >= 0,
+                Date.now.timeIntervalSince(recent.timestamp) <= 300
+            {
+                finish(.success(recent))
+            } else {
+                manager.requestLocation()
+            }
         case .denied, .restricted:
             finish(.failure(LocationError.denied))
         @unknown default:

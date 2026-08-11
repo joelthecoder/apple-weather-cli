@@ -116,7 +116,7 @@ Why the signed host? A plain ad-hoc CLI reaches `com.apple.weatherkit.authservic
 
 ## 4. Location and uncached places
 
-The cache contains rounded forecast coordinates but does not reliably identify which row is current. `current` therefore asks Core Location for a coordinate by default, uses it to select the nearest cached identity and perform the live request, then keeps the precise coordinate and address out of its JSON:
+The cache contains rounded forecast coordinates but does not reliably identify which row is current. `current` therefore asks Core Location for a coordinate by default, uses it to select the nearest cached identity and perform the live request, and emits the reverse-geocoded address as structured fields:
 
 ```bash
 apple-weather location
@@ -125,7 +125,7 @@ apple-weather current --no-locate
 apple-weather all --include-precise-location
 ```
 
-Those commands launch the ad-hoc-signed `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. For `current`, the helper skips reverse geocoding and returns only a coordinate; the CLI uses it transiently and emits the matched rounded Weather coordinate. The explicit `location` and `all --include-precise-location` paths reverse-geocode and may return an address.
+Those commands launch the `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. `make install` uses an available Apple Development identity and registers the bundle with Launch Services, giving rebuilds a stable designated requirement; it falls back to ad-hoc signing when no identity exists. The helper accepts a recent, accurate fix already maintained by Core Location instead of needlessly waiting for another scan. The coordinate and reverse-geocoded address are then cached for five minutes to avoid relaunching the helper on repeated calls. `--fresh-location` bypasses that disk cache, while `--no-locate` skips Location Services.
 
 The live service itself accepts coordinates, but the current `at` and `forecast` compatibility commands still use the optional Shortcuts bridge and return the smaller schema-1 search result. Cache-backed `current`, `show`, and `all` use the signed-host WeatherKit path and return schema v4.
 

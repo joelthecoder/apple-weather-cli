@@ -158,6 +158,12 @@ struct WeatherCacheDecoderTests {
 
         #expect(enriched.locations[0].location.isCurrentLocation == true)
         #expect(enriched.locations[0].location.formattedAddress == precise.formattedAddress)
+        #expect(enriched.locations[0].location.street == precise.street)
+        #expect(enriched.locations[0].location.city == precise.city)
+        #expect(enriched.locations[0].location.region == precise.region)
+        #expect(enriched.locations[0].location.country == precise.country)
+        #expect(enriched.locations[0].location.latitude == precise.latitude)
+        #expect(enriched.locations[0].location.longitude == precise.longitude)
         #expect(enriched.locations[1].location.isCurrentLocation == false)
         #expect(privateSelection.locations[0].location.isCurrentLocation == true)
         #expect(privateSelection.locations[0].location.formattedAddress == nil)

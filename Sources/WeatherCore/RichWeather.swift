@@ -174,11 +174,46 @@ public struct RichLocation: Codable, Sendable {
     public let name: String?
     public let secondaryName: String?
     public let formattedAddress: String?
+    public let street: String?
+    public let city: String?
+    public let region: String?
+    public let postalCode: String?
+    public let country: String?
     public let countryCode: String?
     public let timeZone: String?
     public let latitude: Double
     public let longitude: Double
     public let isCurrentLocation: Bool?
+
+    public init(
+        name: String?,
+        secondaryName: String?,
+        formattedAddress: String?,
+        street: String? = nil,
+        city: String? = nil,
+        region: String? = nil,
+        postalCode: String? = nil,
+        country: String? = nil,
+        countryCode: String?,
+        timeZone: String?,
+        latitude: Double,
+        longitude: Double,
+        isCurrentLocation: Bool?
+    ) {
+        self.name = name
+        self.secondaryName = secondaryName
+        self.formattedAddress = formattedAddress
+        self.street = street
+        self.city = city
+        self.region = region
+        self.postalCode = postalCode
+        self.country = country
+        self.countryCode = countryCode
+        self.timeZone = timeZone
+        self.latitude = latitude
+        self.longitude = longitude
+        self.isCurrentLocation = isCurrentLocation
+    }
 }
 
 public struct RichCurrentConditions: Codable, Sendable {
@@ -500,15 +535,27 @@ extension RichWeatherDocument {
 
         let updated = locations.enumerated().map { index, weather in
             let location = weather.location
+            let isMatch = index == match
             let updatedLocation = RichLocation(
                 name: location.name,
                 secondaryName: location.secondaryName,
-                formattedAddress: index == match && includeAddress ? precise.formattedAddress : nil,
-                countryCode: location.countryCode,
+                formattedAddress: isMatch
+                    ? (includeAddress ? precise.formattedAddress : nil)
+                    : location.formattedAddress,
+                street: isMatch ? (includeAddress ? precise.street : nil) : location.street,
+                city: isMatch ? (includeAddress ? precise.city : nil) : location.city,
+                region: isMatch ? (includeAddress ? precise.region : nil) : location.region,
+                postalCode: isMatch
+                    ? (includeAddress ? precise.postalCode : nil)
+                    : location.postalCode,
+                country: isMatch ? (includeAddress ? precise.country : nil) : location.country,
+                countryCode: isMatch && includeAddress
+                    ? (precise.countryCode ?? location.countryCode)
+                    : location.countryCode,
                 timeZone: location.timeZone,
-                latitude: location.latitude,
-                longitude: location.longitude,
-                isCurrentLocation: index == match
+                latitude: isMatch ? precise.latitude : location.latitude,
+                longitude: isMatch ? precise.longitude : location.longitude,
+                isCurrentLocation: isMatch
             )
             return RichLocationWeather(
                 location: updatedLocation,

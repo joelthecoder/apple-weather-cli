@@ -13,6 +13,12 @@ $ apple-weather current --format json --pretty | jq '.location | {location, curr
     "latitude": 46.123,
     "longitude": -80.568,
     "name": "Sunmere",
+    "city": "Sunmere",
+    "region": "ON",
+    "postalCode": "X0X 0X0",
+    "country": "Canada",
+    "countryCode": "CA",
+    "formattedAddress": "16 Example St, Sunmere, ON, X0X 0X0, Canada",
     "timeZone": "America/Toronto"
   },
   "current": {
@@ -144,7 +150,7 @@ These are compact, semantic condition icons—not the full-screen animated scene
 - Apple's built-in Weather app, opened at least once so its local cache exists.
 - Xcode or Xcode Command Line Tools providing Apple's signed `xcrun swift` host.
 - Network access for live requests; `--cached` is offline and does not launch Weather.app.
-- Location Services permission for **apple-weather-cli**. `current` uses it to select the actual current place by default; `--no-locate` disables that lookup.
+- Location Services permission for **apple-weather-cli**. `current` uses it to select the actual current place and include its structured address; `--no-locate` disables that lookup.
 - Shortcuts is optional and used only by `forecast` and `at` for uncached searches.
 
 Weather's local storage is an undocumented implementation detail and can change in a macOS update. The CLI reports `isPrivateImplementation: true` in every rich response instead of pretending this is a public contract.
@@ -174,7 +180,7 @@ apple-weather doctor
 This installs:
 
 - `~/.local/bin/apple-weather`;
-- a small ad-hoc-signed Core Location helper, visibly named `apple-weather-cli`, under `~/.local/libexec/apple-weather`;
+- a small Core Location helper, visibly named `apple-weather-cli`, under `~/.local/libexec/apple-weather`;
 - the CLI's optional Shortcut import resource.
 
 Ensure `~/.local/bin` is on `PATH`. To use another prefix:
@@ -225,10 +231,17 @@ apple-weather show Vancouver
 # Explicit current-location views
 apple-weather current
 apple-weather current --no-locate # skip Location Services and use the first cached place
+apple-weather current --fresh-location # bypass the five-minute location/address cache
 apple-weather current --format text --units auto
 apple-weather current --format text --units metric
 apple-weather current --format text --units imperial
 apple-weather current --hourly 6 --daily 3 --pretty
+
+# Measure total CLI latency; JSON stdout stays clean
+time apple-weather current --format json >/dev/null
+
+# Inspect structured live-request timestamps
+apple-weather current --format json | jq '.source.refresh'
 
 # Ask macOS for an exact current coordinate and reverse-geocoded address
 apple-weather location --pretty
@@ -252,7 +265,7 @@ apple-weather schema > schema-v4.json
 
 | Section | Contents | Default bound |
 |---|---|---:|
-| `location` | Place name, secondary name, rounded coordinates, country, time zone, and opt-in current-location marker/address | one object |
+| `location` | Place name, exact current coordinate, formatted address, street, city, region, postal code, country, country code, time zone, and current-location marker | one object |
 | `current` | Observation time, condition/artwork/emoji, temperature, humidity, UV, wind, and precipitation summary | one object |
 | `today` | Today's condition, high/low, precipitation/snowfall, sunrise, and sunset summary | one object |
 | `air-quality` | AQ index, scale, category, and primary pollutant summary | one object |
@@ -285,7 +298,9 @@ apple-weather current --units imperial # force °F and mph
 
 Machine JSON remains canonical SI with unit-bearing names such as `temperatureCelsius` and `windSpeedMetersPerSecond`, so a display flag can never silently change a property's meaning.
 
-`current` requests a coordinate from Location Services by default so it cannot accidentally select the first unrelated cache row. That coordinate is used for the live request but is not emitted: JSON keeps the matched Weather place's rounded coordinate and omits the street address. `location` and `all --include-precise-location` are the explicit address-bearing commands. `--no-locate` disables current-place detection. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
+`current` requests a coordinate from Location Services by default so it cannot accidentally select the first unrelated cache row. It emits that coordinate plus every reverse-geocoded component macOS provides: `formattedAddress`, `street`, `city`, `region`, `postalCode`, `country`, and `countryCode`. The result is stored mode `0600` under `~/Library/Caches/dev.joel.apple-weather` for five minutes; `--fresh-location` forces a new fix and `--no-locate` disables current-place detection. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
+
+`make install` signs the helper with the first available Apple Development identity and registers it with Launch Services. That stable identity lets macOS remember **Allow While Using** across rebuilds. No developer identity is required: installation falls back to ad-hoc signing, but because an ad-hoc app's identity includes its changing code hash, macOS may ask for Location permission again after a rebuild.
 
 ## Live refresh and saved places
 

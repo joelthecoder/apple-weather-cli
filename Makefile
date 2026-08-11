@@ -8,6 +8,8 @@ INSTALLED_RESOURCE_BUNDLE := $(INSTALL_DIR)/apple-weather-cli_WeatherCLI.bundle
 CORE_RESOURCE_BUNDLE := .build/release/apple-weather-cli_WeatherCore.bundle
 INSTALLED_CORE_RESOURCE_BUNDLE := $(INSTALL_DIR)/apple-weather-cli_WeatherCore.bundle
 LOCATION_APP := $(abspath $(INSTALL_DIR)/../libexec/apple-weather/AppleWeatherLocation.app)
+LOCATION_SIGNING_IDENTITY ?= $(shell /usr/bin/security find-identity -v -p codesigning 2>/dev/null | /usr/bin/sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | /usr/bin/head -1)
+LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 AUTOMATOR_DIR ?= $(HOME)/Library/Services
 .DEFAULT_GOAL := help
@@ -54,7 +56,12 @@ install: build ## Install the CLI, resources, icon, and location helper
 	install -m 755 "$(LOCATION_BIN)" "$(LOCATION_APP)/Contents/MacOS/apple-weather-location"
 	install -d "$(LOCATION_APP)/Contents/Resources"
 	install -m 644 "Assets/apple-weather.icns" "$(LOCATION_APP)/Contents/Resources/apple-weather.icns"
-	/usr/bin/codesign --force --sign - "$(LOCATION_APP)"
+	@if [ -n "$(LOCATION_SIGNING_IDENTITY)" ]; then \
+		/usr/bin/codesign --force --sign "$(LOCATION_SIGNING_IDENTITY)" "$(LOCATION_APP)"; \
+	else \
+		/usr/bin/codesign --force --sign - "$(LOCATION_APP)"; \
+	fi
+	@"$(LSREGISTER)" -f "$(LOCATION_APP)"
 	@echo "Installed apple-weather to $(INSTALL_DIR)/apple-weather"
 
 install-automator: install ## Install the Show Weather Automator Quick Action
