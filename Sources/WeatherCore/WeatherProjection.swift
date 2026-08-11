@@ -167,7 +167,7 @@ extension RichWeatherDocument {
             location: weather.summary,
             hourly: Array(weather.hourly.prefix(max(0, hourlyCount))),
             daily: Array(weather.daily.prefix(max(0, dailyCount))),
-            nextHour: Array(weather.nextHour.prefix(max(0, minuteCount))),
+            nextHour: Array((weather.nextHour?.minutes ?? []).prefix(max(0, minuteCount))),
             alerts: includeAlerts ? weather.alerts : []
         )
     }
@@ -196,7 +196,7 @@ extension RichWeatherDocument {
             daily: sections.contains(.daily)
                 ? Array(weather.daily.prefix(max(0, dailyCount))) : nil,
             nextHour: sections.contains(.nextHour)
-                ? Array(weather.nextHour.prefix(max(0, minuteCount))) : nil
+                ? Array((weather.nextHour?.minutes ?? []).prefix(max(0, minuteCount))) : nil
         )
     }
 }

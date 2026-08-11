@@ -70,6 +70,23 @@ struct FlatBufferReader: Sendable {
             }
         }
 
+        func strings(_ index: Int) -> [String] {
+            guard let vector = vector(index) else { return [] }
+            return (0..<vector.count).compactMap { item in
+                let entry = vector.start + (item * 4)
+                let target = entry + Int(reader.read(UInt32.self, at: entry))
+                let count = Int(reader.read(UInt32.self, at: target))
+                let start = target + 4
+                guard count >= 0, start + count <= reader.data.count else { return nil }
+                return String(data: reader.data[start..<(start + count)], encoding: .utf8)
+            }
+        }
+
+        func uint8s(_ index: Int) -> [UInt8] {
+            guard let vector = vector(index) else { return [] }
+            return (0..<vector.count).map { reader.read(UInt8.self, at: vector.start + $0) }
+        }
+
         func vector(_ index: Int) -> (start: Int, count: Int)? {
             guard let field = field(index) else { return nil }
             let target = field + Int(reader.read(UInt32.self, at: field))

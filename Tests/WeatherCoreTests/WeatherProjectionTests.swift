@@ -10,7 +10,7 @@ struct WeatherProjectionTests {
         let weather = place(latitude: 46.123, longitude: -80.568)
         let document = RichWeatherDocument(locations: [weather])
 
-        #expect(document.schemaVersion == 3)
+        #expect(document.schemaVersion == 4)
         #expect(document.summarized().locations[0].id == "46.123,-80.568")
         #expect(document.locationIndex().locations[0].id == "46.123,-80.568")
     }
@@ -86,7 +86,7 @@ struct WeatherProjectionTests {
             alerts: [],
             hourly: [],
             daily: [],
-            nextHour: [],
+            nextHour: nil,
             dataNotice: nil
         )
     }
