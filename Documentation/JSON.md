@@ -26,7 +26,7 @@ Schema v3 adds the required `WeatherArtwork.emoji` fallback. The immutable [sche
 | `apple-weather at 'LAT, LON'` | `WeatherReport` (`schema: 1`) | very small | Uncached coordinate |
 | `apple-weather location` | `PreciseLocation` | very small/private | Opt-in device location |
 
-Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference or `--units`. The `--units auto|metric|imperial` option affects human-readable text only; `auto` follows the Mac's measurement system.
+Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference or `--units`. The `--units auto|metric|imperial` option affects human-readable text only. When omitted it defaults to `auto`, which follows the Mac's Language & Region measurement system.
 
 ## Common envelope
 

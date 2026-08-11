@@ -268,6 +268,15 @@ For command-by-command response shapes, every JSON property, and LLM/MCP guidanc
 
 Human-readable output uses the same portable condition emoji. `--units auto|metric|imperial` controls temperature and wind display; `auto` is the default and follows the Mac's Language & Region measurement system. The explicit overrides produce °C/km/h or °F/mph regardless of system settings. UK automatic formatting uses °C with mph.
 
+If `--units` is omitted, the CLI uses `auto`:
+
+```bash
+apple-weather current                 # macOS system preference
+apple-weather current --units auto    # identical behavior
+apple-weather current --units metric  # force °C and km/h
+apple-weather current --units imperial # force °F and mph
+```
+
 Machine JSON remains canonical SI with unit-bearing names such as `temperatureCelsius` and `windSpeedMetersPerSecond`, so a display flag can never silently change a property's meaning.
 
 Precise location is opt-in because it can expose a street address. Without that flag, the CLI only returns Weather's rounded forecast coordinates. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
