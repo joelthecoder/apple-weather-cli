@@ -45,7 +45,7 @@ make install
 apple-weather setup
 ```
 
-`apple-weather setup` opens the bundled, signed **Apple Weather CLI** shortcut. Select **Add Shortcut**, allow location access if requested, then verify the bridge:
+`apple-weather setup` opens the bundled, signed **AppleWeatherCLI** shortcut. Select **Add Shortcut**, allow location access if requested, then verify the bridge:
 
 ```bash
 apple-weather doctor
@@ -108,7 +108,7 @@ $HOME/.local/bin/apple-weather --format json
 ## How it works
 
 ```text
-apple-weather → /usr/bin/shortcuts → Apple Weather CLI shortcut
+apple-weather → /usr/bin/shortcuts → AppleWeatherCLI shortcut
         → built-in Get Current Weather action → Apple Weather service
 ```
 

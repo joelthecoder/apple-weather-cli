@@ -52,7 +52,7 @@ public struct ShortcutClient<Runner: CommandRunning> {
         }
     }
 
-    public static var defaultName: String { "Apple Weather CLI" }
+    public static var defaultName: String { "AppleWeatherCLI" }
 
     private let runner: Runner
     private let shortcutsURL: URL

@@ -23,8 +23,8 @@ build: ## Build an optimized apple-weather binary
 
 shortcut: ## Rebuild and sign the bridge (requires Cherri)
 	$(CHERRI) Shortcuts/AppleWeatherCLI.cherri --share=anyone --derive-uuids
-	install -m 644 "Shortcuts/Apple Weather CLI.shortcut" "Sources/WeatherCLI/Resources/AppleWeatherCLI.shortcut"
-	rm -f "Shortcuts/Apple Weather CLI.plist" "Shortcuts/AppleWeatherCLI_processed.cherri"
+	install -m 644 "Shortcuts/AppleWeatherCLI.shortcut" "Sources/WeatherCLI/Resources/AppleWeatherCLI.shortcut"
+	rm -f "Shortcuts/AppleWeatherCLI.plist" "Shortcuts/AppleWeatherCLI_processed.cherri" "Shortcuts/AppleWeatherCLI.shortcut"
 
 check: lint test ## Run every repository check
 

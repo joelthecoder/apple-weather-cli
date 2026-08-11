@@ -79,7 +79,7 @@ extension WeatherCommand {
             guard result.status == 0 else {
                 throw ValidationError("Could not open the shortcut in Shortcuts.app.")
             }
-            print("Import 'Apple Weather CLI', then run: apple-weather doctor")
+            print("Import 'AppleWeatherCLI', then run: apple-weather doctor")
         }
     }
 
@@ -97,11 +97,11 @@ extension WeatherCommand {
             let installed = try ShortcutClient(runner: ProcessRunner()).isInstalled()
             guard installed else {
                 throw ValidationError(
-                    "'Apple Weather CLI' is not installed. Run: apple-weather setup"
+                    "'AppleWeatherCLI' is not installed. Run: apple-weather setup"
                 )
             }
             print("✓ Shortcuts CLI available")
-            print("✓ Apple Weather CLI shortcut installed")
+            print("✓ AppleWeatherCLI shortcut installed")
             print("Ready. Run: apple-weather")
         }
     }
