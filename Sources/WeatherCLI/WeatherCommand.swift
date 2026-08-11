@@ -12,11 +12,13 @@ struct WeatherCommand: ParsableCommand {
     }
 
     enum UnitSystem: String, CaseIterable, ExpressibleByArgument {
+        case auto
         case metric
         case imperial
 
         var weatherUnits: WeatherUnitSystem {
             switch self {
+            case .auto: .auto
             case .metric: .metric
             case .imperial: .imperial
             }
@@ -26,7 +28,7 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.5.0",
+        version: "0.6.0",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -70,8 +72,8 @@ struct WeatherCommand: ParsableCommand {
         @Option(name: .long, help: "Output format: auto, json, or text.")
         var format: OutputFormat = .auto
 
-        @Option(name: .long, help: "Text display units: metric or imperial.")
-        var units: UnitSystem = .metric
+        @Option(name: .long, help: "Text display units: auto, metric, or imperial.")
+        var units: UnitSystem = .auto
 
         @Flag(name: .long, help: "Disable ANSI colors in text output.")
         var noColor = false
@@ -600,7 +602,7 @@ private struct RichCurrentRenderer {
     func render(
         _ weather: RichLocationWeather,
         color: Bool,
-        units: WeatherUnitSystem = .metric
+        units: WeatherUnitSystem = .auto
     ) -> String {
         guard let current = weather.current else { return "Current conditions unavailable" }
         let today = weather.daily.first

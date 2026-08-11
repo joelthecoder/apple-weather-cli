@@ -1,6 +1,6 @@
 # JSON and MCP reference
 
-This document is the property catalog for `apple-weather` 0.5.x. All rich commands emit `schemaVersion: 3`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
+This document is the property catalog for `apple-weather` 0.6.x. All rich commands emit `schemaVersion: 3`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
 
 The bundled [JSON Schema](../Sources/WeatherCLI/Resources/schema-v3.json) can be printed without reading weather data:
 
@@ -26,7 +26,7 @@ Schema v3 adds the required `WeatherArtwork.emoji` fallback. The immutable [sche
 | `apple-weather at 'LAT, LON'` | `WeatherReport` (`schema: 1`) | very small | Uncached coordinate |
 | `apple-weather location` | `PreciseLocation` | very small/private | Opt-in device location |
 
-Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference or `--units`. The `--units metric|imperial` option affects human-readable text only.
+Dates use ISO 8601 UTC strings. Optional Swift values are omitted when unavailable. Measurements use the unit named in the property; rich JSON never depends on the Mac's display-unit preference or `--units`. The `--units auto|metric|imperial` option affects human-readable text only; `auto` follows the Mac's measurement system.
 
 ## Common envelope
 

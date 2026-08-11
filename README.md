@@ -219,6 +219,7 @@ apple-weather show Vancouver --cached
 
 # Explicit current-location views
 apple-weather current
+apple-weather current --format text --units auto
 apple-weather current --format text --units metric
 apple-weather current --format text --units imperial
 apple-weather current --hourly 6 --daily 3 --pretty
@@ -265,7 +266,9 @@ As a rough real-cache comparison, `current --include current` is about 0.7 KB, t
 
 For command-by-command response shapes, every JSON property, and LLM/MCP guidance, see [`Documentation/JSON.md`](Documentation/JSON.md). The same compact contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v3.json) or from `apple-weather schema`.
 
-Human-readable output uses the same portable condition emoji and `--units metric|imperial` controls its temperature and wind values. Machine JSON remains canonical SI with unit-bearing names such as `temperatureCelsius` and `windSpeedMetersPerSecond`, so a flag can never silently change a property's meaning.
+Human-readable output uses the same portable condition emoji. `--units auto|metric|imperial` controls temperature and wind display; `auto` is the default and follows the Mac's Language & Region measurement system. The explicit overrides produce °C/km/h or °F/mph regardless of system settings. UK automatic formatting uses °C with mph.
+
+Machine JSON remains canonical SI with unit-bearing names such as `temperatureCelsius` and `windSpeedMetersPerSecond`, so a display flag can never silently change a property's meaning.
 
 Precise location is opt-in because it can expose a street address. Without that flag, the CLI only returns Weather's rounded forecast coordinates. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
 
