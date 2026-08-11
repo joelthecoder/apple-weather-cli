@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sun" x1="690" y1="274" x2="690" y2="590" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF184"/><stop offset=".48" stop-color="#FFD334"/><stop offset="1" stop-color="#F3AC00"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="620" y1="280" x2="758" y2="572" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF9BB"/><stop offset=".48" stop-color="#FFE57B"/><stop offset="1" stop-color="#C88B00"/>
+    </linearGradient>
+  </defs>
+  <circle cx="672" cy="416" r="160" fill="url(#sun)" stroke="url(#rim)" stroke-width="9"/>
+</svg>

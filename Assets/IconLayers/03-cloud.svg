@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="cloud" x1="470" y1="328" x2="470" y2="780" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/><stop offset=".36" stop-color="#F2F7FC"/><stop offset=".66" stop-color="#C9D9EC"/><stop offset="1" stop-color="#6795CE"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="0" cy="0" r="1" gradientTransform="translate(652 465) rotate(129) scale(225 180)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE9A7" stop-opacity=".88"/><stop offset=".52" stop-color="#FFF0BC" stop-opacity=".42"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="188" y1="365" x2="735" y2="791" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8FFFF"/><stop offset=".42" stop-color="#DDF5FF" stop-opacity=".9"/><stop offset="1" stop-color="#8CB4DB"/>
+    </linearGradient>
+    <clipPath id="mask"><path d="M242 500c0-87 74-157 169-157 75 0 136 47 159 117 22-12 46-19 72-19 73 0 133 59 133 133 0 102-83 185-185 185H259c-66 0-119-53-119-119 0-72 42-127 102-140Z"/></clipPath>
+  </defs>
+  <g transform="matrix(1 0 0 .9 0 55)">
+    <path d="M242 500c0-87 74-157 169-157 75 0 136 47 159 117 22-12 46-19 72-19 73 0 133 59 133 133 0 102-83 185-185 185H259c-66 0-119-53-119-119 0-72 42-127 102-140Z" fill="url(#cloud)"/>
+    <path d="M0 0h1024v1024H0z" fill="url(#warm)" clip-path="url(#mask)"/>
+    <path d="M242 500c0-87 74-157 169-157 75 0 136 47 159 117 22-12 46-19 72-19 73 0 133 59 133 133 0 102-83 185-185 185H259c-66 0-119-53-119-119 0-72 42-127 102-140Z" fill="none" stroke="url(#rim)" stroke-width="9" stroke-linejoin="round"/>
+  </g>
+</svg>
