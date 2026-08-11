@@ -88,9 +88,10 @@ public struct ShortcutClient<Runner: CommandRunning> {
         let result = try runner.run(executable: shortcutsURL, arguments: arguments)
         guard result.status == 0 else {
             let detail = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacing(/^Error:\s*/, with: "")
             let message = detail.isEmpty ? "The Shortcuts command failed." : detail
             throw ClientError.commandFailed(
-                "\(message) Run 'weather setup' if this is a new install.")
+                "\(message) Run 'apple-weather setup' if this is a new install.")
         }
         return result.standardOutput
     }

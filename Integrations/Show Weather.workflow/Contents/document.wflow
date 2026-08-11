@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>AMApplicationBuild</key>
-    <string>523</string>
+    <string>534</string>
     <key>AMApplicationVersion</key>
-    <string>2.11</string>
+    <string>2.10</string>
     <key>AMDocumentVersion</key>
     <string>2</string>
     <key>actions</key>
@@ -46,9 +46,9 @@
                 <key>ActionParameters</key>
                 <dict>
                     <key>COMMAND_STRING</key>
-                    <string>weather_bin="$HOME/.local/bin/weather"
+                    <string>weather_bin="$HOME/.local/bin/apple-weather"
 if [[ ! -x "$weather_bin" ]]; then
-    for candidate in /opt/homebrew/bin/weather /usr/local/bin/weather; do
+    for candidate in /opt/homebrew/bin/apple-weather /usr/local/bin/apple-weather; do
         if [[ -x "$candidate" ]]; then
             weather_bin="$candidate"
             break

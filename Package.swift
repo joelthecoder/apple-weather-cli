@@ -6,7 +6,7 @@ let package = Package(
     name: "apple-weather-cli",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "weather", targets: ["WeatherCLI"])
+        .executable(name: "apple-weather", targets: ["WeatherCLI"])
     ],
     dependencies: [
         .package(
