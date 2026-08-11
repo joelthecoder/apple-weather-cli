@@ -61,7 +61,7 @@ if [[ ! -x "$weather_bin" ]]; then
     exit 1
 fi
 
-result="$("$weather_bin" --format text --no-color)" || exit $?
+result="$("$weather_bin" current --format text --no-color)" || exit $?
 /usr/bin/osascript - "$result" &lt;&lt;'APPLESCRIPT'
 on run argv
     display dialog (item 1 of argv) with title "Weather" buttons {"OK"} default button "OK"

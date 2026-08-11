@@ -37,6 +37,15 @@ struct PayloadParserTests {
         #expect(report.location == "A=B")
     }
 
+    @Test("Preserves multiline addresses from Shortcuts")
+    func preservesMultilineAddress() throws {
+        let report = try PayloadParser().parse(
+            "schema=1\nlocation=16 Example Street\nSunmere ON\ncondition=Cloudy\ntemperature=17°C"
+        )
+
+        #expect(report.location == "16 Example Street\nSunmere ON")
+    }
+
     @Test("Rejects empty output")
     func rejectsEmptyPayload() {
         #expect(throws: PayloadParser.ParseError.emptyPayload) {

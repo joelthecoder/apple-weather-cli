@@ -2,13 +2,15 @@ SWIFT := mise exec -- swift
 CHERRI ?= cherri
 INSTALL_DIR ?= $(HOME)/.local/bin
 BIN := .build/release/apple-weather
+LOCATION_BIN := .build/release/apple-weather-location
 RESOURCE_BUNDLE := .build/release/apple-weather-cli_WeatherCLI.bundle
 INSTALLED_RESOURCE_BUNDLE := $(INSTALL_DIR)/apple-weather-cli_WeatherCLI.bundle
+LOCATION_APP := $(abspath $(INSTALL_DIR)/../libexec/apple-weather/AppleWeatherLocation.app)
 
 AUTOMATOR_DIR ?= $(HOME)/Library/Services
 .DEFAULT_GOAL := help
 
-.PHONY: all build check format help install install-automator lint resolve shortcut test uninstall
+.PHONY: all build check format help icons install install-automator lint resolve shortcut test uninstall
 
 help: ## Show available make targets
 	@sh ./scripts/make-help.sh $(MAKEFILE_LIST)
@@ -20,6 +22,9 @@ resolve: ## Resolve Swift package dependencies
 
 build: ## Build an optimized apple-weather binary
 	$(SWIFT) build -c release
+
+icons: ## Build the legacy macOS ICNS from the 1024px SVG (requires librsvg)
+	sh ./scripts/build-icons.sh
 
 shortcut: ## Rebuild and sign the bridge (requires Cherri)
 	$(CHERRI) Shortcuts/AppleWeatherCLI.cherri --share=anyone --derive-uuids
@@ -37,10 +42,16 @@ lint: ## Enforce Swift formatting
 test: ## Run the parallel Swift Testing suite
 	$(SWIFT) test --parallel
 
-install: build ## Install apple-weather and its setup resource to ~/.local/bin
+install: build ## Install the CLI, resources, icon, and location helper
 	install -d "$(INSTALL_DIR)"
 	install -m 755 "$(BIN)" "$(INSTALL_DIR)/apple-weather"
 	/usr/bin/ditto "$(RESOURCE_BUNDLE)" "$(INSTALLED_RESOURCE_BUNDLE)"
+	install -d "$(LOCATION_APP)/Contents/MacOS"
+	install -m 644 "Integrations/AppleWeatherLocation.app/Contents/Info.plist" "$(LOCATION_APP)/Contents/Info.plist"
+	install -m 755 "$(LOCATION_BIN)" "$(LOCATION_APP)/Contents/MacOS/apple-weather-location"
+	install -d "$(LOCATION_APP)/Contents/Resources"
+	install -m 644 "Assets/apple-weather.icns" "$(LOCATION_APP)/Contents/Resources/apple-weather.icns"
+	/usr/bin/codesign --force --sign - "$(LOCATION_APP)"
 	@echo "Installed apple-weather to $(INSTALL_DIR)/apple-weather"
 
 install-automator: install ## Install the Show Weather Automator Quick Action
@@ -51,3 +62,4 @@ install-automator: install ## Install the Show Weather Automator Quick Action
 uninstall: ## Uninstall apple-weather (keeps the optional Quick Action)
 	rm -f "$(INSTALL_DIR)/apple-weather"
 	@if [ -d "$(INSTALLED_RESOURCE_BUNDLE)" ]; then rm -R "$(INSTALLED_RESOURCE_BUNDLE)"; fi
+	@if [ -d "$(LOCATION_APP)" ]; then rm -R "$(LOCATION_APP)"; fi

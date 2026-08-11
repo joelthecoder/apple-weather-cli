@@ -25,14 +25,19 @@ public struct PayloadParser: Sendable {
             throw ParseError.emptyPayload
         }
 
-        let fields = payload.split(separator: "\n", omittingEmptySubsequences: false).reduce(
-            into: [String: String]()
-        ) { result, line in
+        var fields: [String: String] = [:]
+        var currentKey: String?
+        for line in payload.split(separator: "\n", omittingEmptySubsequences: false) {
             let parts = line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard parts.count == 2 else { return }
-            let key = String(parts[0])
-            let value = String(parts[1])
-            result[key] = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if parts.count == 2 {
+                let key = String(parts[0])
+                fields[key] = String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
+                currentKey = key
+            } else if let currentKey {
+                let continuation = String(line).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !continuation.isEmpty else { continue }
+                fields[currentKey, default: ""] += "\n\(continuation)"
+            }
         }
 
         guard let schema = fields["schema"] else {

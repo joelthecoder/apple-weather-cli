@@ -6,7 +6,8 @@ let package = Package(
     name: "apple-weather-cli",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "apple-weather", targets: ["WeatherCLI"])
+        .executable(name: "apple-weather", targets: ["WeatherCLI"]),
+        .executable(name: "apple-weather-location", targets: ["LocationHelper"]),
     ],
     dependencies: [
         .package(
@@ -15,7 +16,12 @@ let package = Package(
         )
     ],
     targets: [
-        .target(name: "WeatherCore"),
+        .systemLibrary(name: "CSQLite"),
+        .target(
+            name: "WeatherCore",
+            dependencies: ["CSQLite"],
+            resources: [.process("Resources")]
+        ),
         .executableTarget(
             name: "WeatherCLI",
             dependencies: [
@@ -23,6 +29,10 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
             resources: [.copy("Resources/AppleWeatherCLI.shortcut")]
+        ),
+        .executableTarget(
+            name: "LocationHelper",
+            linkerSettings: [.linkedFramework("CoreLocation")]
         ),
         .testTarget(name: "WeatherCoreTests", dependencies: ["WeatherCore"]),
     ],
