@@ -19,7 +19,7 @@ The executable is deliberately named `apple-weather`. It describes the data sour
 
 ## What it returns
 
-Plain `apple-weather` emits versioned JSON containing every saved place currently available to Weather.app:
+Plain `apple-weather` shows the current cached place in a terminal and emits a compact, versioned JSON detail document when piped. Larger collections are opt-in:
 
 - current conditions and explicit SI units;
 - hourly, 10-day, and next-hour precipitation forecasts;
@@ -30,12 +30,12 @@ Plain `apple-weather` emits versioned JSON containing every saved place currentl
 - an SF Symbol name for each condition, such as `cloud.bolt.rain.fill`.
 
 ```bash
-apple-weather | jq '.locations[] | {
-  place: .location.name,
-  temperature: .current.temperatureCelsius,
-  condition: .current.condition.name,
-  artwork: .current.condition.artwork.name,
-  alerts: [.alerts[].description]
+apple-weather --cached | jq '{
+  place: .location.location.name,
+  temperature: .location.current.temperatureCelsius,
+  condition: .location.current.condition.name,
+  artwork: .location.current.condition.artwork.name,
+  alerts: [.location.alerts[].description]
 }'
 ```
 
@@ -51,7 +51,7 @@ Apple's animated Weather backgrounds are private rendering assets, not stable pa
 - Apple's built-in Weather app, opened at least once so its local cache exists.
 - Network access when requesting a refresh.
 - Location Services permission for **Apple Weather Location** only when `location`, `current --locate`, or `all --include-precise-location` is used.
-- Shortcuts is optional and used only by `forecast` for arbitrary place searches.
+- Shortcuts is optional and used only by `forecast` and `at` for uncached searches.
 
 Weather's local storage is an undocumented implementation detail and can change in a macOS update. The CLI reports `isPrivateImplementation: true` in every rich response instead of pretending this is a public contract.
 
@@ -80,7 +80,7 @@ apple-weather doctor
 This installs:
 
 - `~/.local/bin/apple-weather`;
-- a small ad-hoc-signed Core Location helper under `~/.local/libexec/apple-weather`;
+- a small ad-hoc-signed Core Location helper, visibly named `apple-weather-cli`, under `~/.local/libexec/apple-weather`;
 - the CLI's optional Shortcut import resource.
 
 Ensure `~/.local/bin` is on `PATH`. To use another prefix:
@@ -94,29 +94,56 @@ Run plain `make` for the full demo-scene command menu.
 ## Commands
 
 ```bash
-# Rich schema-v2 JSON for all watched/cached places; refreshes in the background
+# Compact current place: terminal text interactively, bounded JSON when piped
 apple-weather
+apple-weather --cached --pretty
+
+# Discover watched/cached places and their stable coordinate IDs
+apple-weather locations
+apple-weather locations --cached --format json --pretty
+
+# Select one cached place by unique name or by the ID printed above
+apple-weather show Vancouver
+apple-weather show 49.260,-123.114 --pretty
+
+# Add only the forecast horizons needed by the caller
+apple-weather show Vancouver --hourly 6 --daily 3 --minutes 12 --alerts --pretty
+
+# Compact summaries for every place (~18 KB for 12 places)
 apple-weather all --pretty
+apple-weather all --jsonl --cached
+
+# Lossless response; deliberately huge (~2.6 MB for 12 places)
+apple-weather all --full --pretty
+apple-weather show Vancouver --full
 
 # Immediate cache read with no refresh request
-apple-weather all --cached
+apple-weather show Vancouver --cached
 
-# Human view in a terminal; JSON automatically when piped
+# Explicit current-location views
 apple-weather current
 apple-weather current --format text --no-color
-apple-weather current --format json --pretty
+apple-weather current --hourly 6 --daily 3 --pretty
 
 # Ask macOS for an exact current coordinate and reverse-geocoded address
 apple-weather location --pretty
 apple-weather all --include-precise-location --pretty
 
-# Optional arbitrary-place search via Shortcuts
+# Optional uncached address or coordinate lookup via Shortcuts
 apple-weather setup
-apple-weather forecast "Tokyo" --json
+apple-weather forecast "Tokyo" --json --pretty
+apple-weather at '48.857, 2.352' --format json --pretty
 
 # Installation diagnostics
 apple-weather doctor
+
+# Machine-readable schema for MCP/tool generation and validation
+apple-weather schema > schema-v2.json
 ```
+
+`show Sunmere` can be ambiguous when Weather contains Current Location, Home, and a saved Sunmere. `locations` prints IDs such as `46.230,-80.670`; passing that ID selects exactly one record. `show --lat 49.260 --lon=-123.114` also selects the nearest cached coordinate. Use `at 'latitude, longitude'` for a coordinate not in the cache.
+
+For command-by-command response shapes, every JSON property, and LLM/MCP guidance, see [`Documentation/JSON.md`](Documentation/JSON.md). The same compact contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v2.json) or from `apple-weather schema`.
 
 Precise location is opt-in because it can expose a street address. Without that flag, the CLI only returns Weather's rounded forecast coordinates. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
 
@@ -157,6 +184,8 @@ apple-weather
 ```
 
 SQL is kept in named `.sql` resources instead of inline strings. An ORM would add a write-oriented abstraction without helping the two read-only system-cache queries, so the project uses a small typed repository around SQLite's C API.
+
+For the complete diagram, CFURL cache layout, FlatBuffer/vtable decoding process, refresh lifecycle, and security boundary, see [`Documentation/HOW_IT_WORKS.md`](Documentation/HOW_IT_WORKS.md).
 
 ## Icon assets
 
