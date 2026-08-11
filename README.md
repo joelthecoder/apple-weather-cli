@@ -40,6 +40,22 @@ $ apple-weather current --format json --pretty | jq '.location | {location, curr
 
 The project is named `apple-weather-cli`; its executable is deliberately the shorter `apple-weather`. The command describes the data source, is pleasant to type, and avoids colliding with existing Homebrew commands named `weather`.
 
+## The decoder
+
+This is not a wrapper around a convenient JSON file or an undocumented HTTP endpoint. Weather.app stores responses as binary WeatherKit v2 FlatBuffers inside its standard CFURL cache, and Apple does not publish the corresponding FlatBuffer schema.
+
+The decoder was reconstructed by correlating Weather's exported data-model creation symbols and parameter order, FlatBuffer vtable structure, known values visible in Weather.app, and cached payloads containing different forecasts, alerts, and air-quality readings. Small FlatBuffers built directly in the test suite lock those discoveries down without requiring live weather or fixture data copied from a user account.
+
+At runtime the CLI:
+
+1. opens Weather's CFURL SQLite database read-only and selects the newest valid binary response for each coordinate;
+2. follows FlatBuffer root, vtable, indirect table, string, and vector offsets with bounds checks before every read;
+3. maps verified field slots into typed Swift models for current, hourly, daily, next-hour, alert, air-quality, location, and cache metadata;
+4. preserves numeric enum values alongside normalized names so unknown future values remain detectable;
+5. projects the full decoded model into bounded, versioned JSON for terminals, scripts, agents, and MCP tools.
+
+For one concrete slice, current conditions live at root slot `1`; condition is field `6`, daylight is `7`, temperature is `31`, and feels-like is `32`. Those positions are part of this project's reconstructed compatibility layer—not a public Apple API. The implementation links no private framework, invokes no private symbol, mutates no Weather data, and forges no Apple request or identity. See [How it works](Documentation/HOW_IT_WORKS.md) for the complete data-flow diagram and verified table map.
+
 ## What it returns
 
 Plain `apple-weather` shows the current cached place in a terminal and emits a compact, versioned JSON detail document when piped. Larger collections are opt-in:
@@ -304,3 +320,7 @@ make check
 ```
 
 Generated Cherri intermediates are removed by the target and are not committed.
+
+## License
+
+[MIT](LICENSE) © 2026 joelthecoder.

@@ -61,6 +61,39 @@ A FlatBuffer table starts with a signed offset back to its vtable. Each vtable s
 
 [`WeatherCacheDecoder.swift`](../Sources/WeatherCore/WeatherCacheDecoder.swift) then assigns the verified field slots to typed Swift structures. It does not link against Apple's private frameworks, invoke private symbols, or use unsafe reflection at runtime.
 
+### Verified root-table map
+
+The top-level slots currently decoded are:
+
+| Root slot | Payload |
+|---:|---|
+| `0` | Air quality and provider metadata |
+| `1` | Current conditions and provider metadata |
+| `2` | Daily forecast collection |
+| `3` | Hourly forecast collection |
+| `4` | Next-hour precipitation collection |
+| `6` | Severe-weather alert collection |
+| `9` | Location identity and time zone |
+| `13` | Provider data notice |
+
+Nested tables have their own reconstructed vtables. A few current-condition examples make the process concrete:
+
+| Current field | Decoded value | Binary type |
+|---:|---|---|
+| `1` | Observation time | Unix timestamp (`UInt32`) |
+| `6` | Condition code | `UInt8` |
+| `7` | Daylight state | Boolean byte |
+| `8` | Relative humidity | Signed percent byte |
+| `23` | Pressure | IEEE-754 `Float32` |
+| `31` | Temperature | IEEE-754 `Float32` |
+| `32` | Feels-like temperature | IEEE-754 `Float32` |
+| `35` | UV index | `UInt8` |
+| `37` | Wind direction | `UInt16` |
+| `38` | Wind gust | IEEE-754 `Float32` |
+| `39` | Wind speed | IEEE-754 `Float32` |
+
+The same process was applied to daily and hourly forecasts, minute precipitation, alert messages and classifications, pollutants, moon phases, and cache metadata. Raw coded values are retained next to normalized names, so a future value does not silently collapse into a known condition.
+
 ## 3. Refresh behavior
 
 Unless `--cached` is supplied, the CLI asks Launch Services to open Weather's registered URL in the background:
