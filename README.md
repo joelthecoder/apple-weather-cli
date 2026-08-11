@@ -1,139 +1,198 @@
 <p align="center">
-  <img src="Assets/weather-glass.svg" width="180" alt="Weather CLI icon">
+  <img src="Assets/weather-glass.svg" width="180" alt="apple-weather icon">
 </p>
 
 # apple-weather
 
-Native Apple Weather in the terminal, with no API key, developer account, or third-party weather provider.
+Native Apple Weather data for scripts, agents, and the terminal. No API key, JWT, developer account, or third-party weather service.
 
 ```console
-$ apple-weather
-Rainford, Ontario
-☁︎ Mostly Cloudy  18°C
-Feels 17°C  H 21°C  L 11°C
-Rain 20%  •  Wind 13 km/h  •  Humidity 54%  •  UV 3
+$ apple-weather current --format text
+Sunmere
+Cloudy  17°C
+Feels 17°C  H 21°C  L 13°C
+Rain 85%  •  Wind 20 km/h  •  Humidity 74%  •  UV 4
+⚠︎ Yellow Watch - Severe Thunderstorm
 ```
 
-The executable is named `apple-weather`. Human-readable output is automatic in a terminal; stdout becomes compact JSON when redirected so scripts, agents, and LLM tools get structured data by default. The explicit name avoids Homebrew's existing `weather` binaries from the `bash-snippets` and `expect` formulae.
+The executable is deliberately named `apple-weather`. It describes the data source and avoids colliding with existing Homebrew commands named `weather`.
+
+## What it returns
+
+Plain `apple-weather` emits versioned JSON containing every saved place currently available to Weather.app:
+
+- current conditions and explicit SI units;
+- hourly, 10-day, and next-hour precipitation forecasts;
+- severe-weather alerts, messages, sources, and detail links;
+- air-quality index and individual pollutants;
+- sunrise, sunset, moon data, wind, visibility, pressure, snowfall, and precipitation totals;
+- location names, coordinates, time zones, cache freshness, and refresh outcome;
+- an SF Symbol name for each condition, such as `cloud.bolt.rain.fill`.
+
+```bash
+apple-weather | jq '.locations[] | {
+  place: .location.name,
+  temperature: .current.temperatureCelsius,
+  condition: .current.condition.name,
+  artwork: .current.condition.artwork.name,
+  alerts: [.alerts[].description]
+}'
+```
+
+The top-level `schemaVersion` is currently `2`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
+
+Apple's animated Weather backgrounds are private rendering assets, not stable payload URLs. The JSON therefore returns native multicolor SF Symbol metadata rather than inventing or scraping artwork.
 
 ## Requirements
 
-### To run
+### Runtime
 
-- macOS 13 Ventura or newer. Development and verification currently use macOS 26 and Apple Silicon.
-- The built-in Weather and Shortcuts apps.
-- Network access for fresh weather data.
-- Location permission for Shortcuts when using Current Location. A named city or address does not require current-location access.
+- macOS 13 Ventura or newer; the cache decoder is currently verified against Weather 6.0 on macOS 26.3.
+- Apple's built-in Weather app, opened at least once so its local cache exists.
+- Network access when requesting a refresh.
+- Location Services permission for **Apple Weather Location** only when `location`, `current --locate`, or `all --include-precise-location` is used.
+- Shortcuts is optional and used only by `forecast` for arbitrary place searches.
 
-No Apple Developer Program membership, WeatherKit entitlement, REST key, JWT, or account with another weather service is required.
+Weather's local storage is an undocumented implementation detail and can change in a macOS update. The CLI reports `isPrivateImplementation: true` in every rich response instead of pretending this is a public contract.
 
-### To build
+### Build
 
-- [mise](https://mise.jdx.dev/) to install and select the pinned toolchain.
-- Xcode Command Line Tools or Xcode, providing the macOS SDK.
-- Swift 6.3.3. `mise install` installs the exact version from [`.mise.toml`](.mise.toml).
+- [mise](https://mise.jdx.dev/) for the pinned toolchain.
+- Xcode or Xcode Command Line Tools with a macOS SDK.
+- Swift 6.3.3, pinned in [`.mise.toml`](.mise.toml). Development is verified with Xcode 26.6 on Apple Silicon.
 
-The package uses Swift 6 language mode, strict concurrency checking, Swift Package Manager, [swift-argument-parser 1.8.2](https://github.com/apple/swift-argument-parser), and the toolchain-native [Swift Testing](https://github.com/swiftlang/swift-testing) framework.
+The package targets macOS 13, uses Swift 6 language mode and strict concurrency, Swift Package Manager, [swift-argument-parser 1.8.2](https://github.com/apple/swift-argument-parser), Swift Testing, Core Location, and the system SQLite library.
 
-[Cherri 2.3.0](https://github.com/electrikmilk/cherri) is optional and maintainer-only. It is needed solely to rebuild the signed Shortcut bridge; ordinary builds and installs do not require it.
+Optional maintainer tools:
+
+- `librsvg` (`rsvg-convert`) to rebuild `.icns` from the SVG;
+- Icon Composer to edit the supplied 1024 × 1024 layered SVG sources;
+- [Cherri 2.3.0](https://github.com/electrikmilk/cherri) only to rebuild the optional signed Shortcut.
 
 ## Install
 
 ```bash
 mise install
 make install
-apple-weather setup
-```
-
-`apple-weather setup` opens the bundled, signed **AppleWeatherCLI** shortcut. Select **Add Shortcut**, allow location access if requested, then verify the bridge:
-
-```bash
 apple-weather doctor
-apple-weather
 ```
 
-The default install directory is `~/.local/bin`, which should be on `PATH`. Override it when needed:
+This installs:
+
+- `~/.local/bin/apple-weather`;
+- a small ad-hoc-signed Core Location helper under `~/.local/libexec/apple-weather`;
+- the CLI's optional Shortcut import resource.
+
+Ensure `~/.local/bin` is on `PATH`. To use another prefix:
 
 ```bash
 make install INSTALL_DIR=/usr/local/bin
 ```
 
-Run plain `make` to see the full command menu.
+Run plain `make` for the full demo-scene command menu.
 
-## Usage
+## Commands
 
 ```bash
-# Current location, human output in a terminal
+# Rich schema-v2 JSON for all watched/cached places; refreshes in the background
 apple-weather
+apple-weather all --pretty
 
-# Resolve a city or address through Apple's native action
-apple-weather "Tokyo"
-apple-weather "Sunmere, ON"
+# Immediate cache read with no refresh request
+apple-weather all --cached
 
-# JSON explicitly
-apple-weather --format json
-apple-weather "New York" --json
+# Human view in a terminal; JSON automatically when piped
+apple-weather current
+apple-weather current --format text --no-color
+apple-weather current --format json --pretty
 
-# Human output even when redirected
-apple-weather --format text > forecast.txt
+# Ask macOS for an exact current coordinate and reverse-geocoded address
+apple-weather location --pretty
+apple-weather all --include-precise-location --pretty
 
-# JSON is automatic because stdout is a pipe
-apple-weather | jq -r '.temperature'
+# Optional arbitrary-place search via Shortcuts
+apple-weather setup
+apple-weather forecast "Tokyo" --json
+
+# Installation diagnostics
+apple-weather doctor
 ```
 
-The JSON contract is versioned and intentionally keeps Apple's localized measurements intact:
+Precise location is opt-in because it can expose a street address. Without that flag, the CLI only returns Weather's rounded forecast coordinates. `NO_COLOR=1` and `--no-color` disable ANSI styling in human output.
 
-```json
-{"condition":"Mostly Cloudy","feelsLike":"17°C","high":"21°C","humidity":"54%","location":"Rainford, Ontario","low":"11°C","precipitationChance":"20%","schema":1,"source":"Apple Weather","temperature":"18°C","uvIndex":"3","windSpeed":"13 km/h"}
-```
+## Live refresh and saved places
 
-Temperature and measurement units follow the Mac's Weather settings. `NO_COLOR=1` and `--no-color` disable ANSI styling.
+Weather.app has no CLI executable. `apple-weather` asks macOS to open the registered `weather://` URL in the background (`open -gj`), waits for a fresh cache timestamp or fresh payload, then reads the newest valid response for each coordinate. Weather does not need to remain visibly open.
+
+The background daemon may refresh saved places on different schedules, so each location carries its own `fetchedAt` and `expiresAt`. A partial refresh never drops the rest of the watch list: the repository selects the newest valid payload per coordinate across the cache.
+
+The implementation does not forge Apple's code signature, copy private entitlements, extract credentials, or call WeatherKit as Weather.app. It reads files already owned by the signed-in macOS user.
 
 ## Automator
 
-Install the included **Show Weather** Quick Action:
+Classic Automator on macOS 26 does not ship a Weather action; Weather actions live in Shortcuts. The included **Show Weather** Quick Action uses Automator's built-in **Run Shell Script** action to call the CLI directly:
 
 ```bash
 make install-automator
 ```
 
-It appears in the macOS Services/Quick Actions menu and displays the current forecast using the installed CLI. The workflow searches the standard install paths `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin` because Automator does not inherit an interactive shell's `PATH`.
+It then appears in Services/Quick Actions and displays `apple-weather current`. The workflow searches `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin` because Automator does not inherit an interactive shell's `PATH`.
 
-For custom Automator workflows, add **Run Shell Script** and call:
+For your own workflow, use:
 
 ```bash
-$HOME/.local/bin/apple-weather --format json
+$HOME/.local/bin/apple-weather all --cached
 ```
 
-## How it works
+## Architecture
 
 ```text
-apple-weather → /usr/bin/shortcuts → AppleWeatherCLI shortcut
-        → built-in Get Current Weather action → Apple Weather service
+apple-weather
+├── hidden Weather refresh request
+├── typed, read-only SQLite cache repository
+│   └── WeatherKit v2 FlatBuffer decoder
+├── schema-v2 Codable JSON models
+├── optional Core Location helper app
+└── optional Shortcuts bridge for arbitrary place search
 ```
 
-Apple's public Swift WeatherKit API is not a keyless CLI interface: it requires the restricted `com.apple.developer.weatherkit` entitlement and a provisioned app identity. The executables and XPC services inside `/System/Applications/Weather.app` are likewise protected by Apple-only entitlements and do not expose a CLI mode.
+SQL is kept in named `.sql` resources instead of inline strings. An ORM would add a write-oriented abstraction without helping the two read-only system-cache queries, so the project uses a small typed repository around SQLite's C API.
 
-This project therefore uses the supported Shortcuts command-line runner and Apple's built-in Weather action. It does not scrape the Weather app's cache, extract tokens, call an undocumented HTTP endpoint, or weaken system security. The tradeoff is a one-time Shortcut import.
+## Icon assets
 
-See Apple's documentation for [running shortcuts from the command line](https://support.apple.com/guide/shortcuts-mac/apd455c82f02/mac) and the [WeatherKit entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.weatherkit).
+The shipped icon intentionally has transparent corners and no baked outer drop shadow; macOS owns the final mask, material, and presentation shadow. The cloud/sun artwork is sized to the platform safe area and retains its luminous gradient rim at Finder and Dock sizes.
+
+- [`Assets/weather-glass.svg`](Assets/weather-glass.svg) is the flattened source.
+- [`Assets/IconLayers`](Assets/IconLayers) contains separate full-canvas background, sun, and cloud layers for Icon Composer/Liquid Glass authoring.
+- [`Assets/apple-weather.icns`](Assets/apple-weather.icns) is the reproducible legacy app resource used by the installed helper.
+
+Rebuild every standard and Retina representation:
+
+```bash
+brew install librsvg
+make icons
+```
+
+The generated `.icns` contains 16, 32, 128, 256, 512, and 1024 px representations (`@2x` where applicable). Its colors and transparency are designed to work in both light and dark appearances; the system supplies the external shadow.
 
 ## Development
 
 ```bash
 mise install
-make check       # strict format lint + parallel tests
-make build       # optimized release binary
-make format      # apply swift-format
+make             # command menu
+make check       # strict swift-format lint + parallel Swift Testing suite
+make build       # optimized release build
+make icons       # regenerate ICNS
+make install     # install binary, resources, and location helper
 ```
 
-Tests use Swift Testing's `@Suite`, parameterized `@Test`, and `#expect` APIs. They cover the versioned bridge protocol, output rendering, exact Shortcut invocation, custom-location transport, cleanup, and actionable failures without making live weather requests.
+Tests use Swift Testing's suites, parameterized tests, and `#expect`. Live Weather is not required by the unit suite; FlatBuffer fixtures are constructed in memory.
 
-To regenerate the bridge after editing [`Shortcuts/AppleWeatherCLI.cherri`](Shortcuts/AppleWeatherCLI.cherri):
+To rebuild the optional bridge after editing [`Shortcuts/AppleWeatherCLI.cherri`](Shortcuts/AppleWeatherCLI.cherri):
 
 ```bash
 make shortcut
 make check
 ```
 
-`make shortcut` requires Cherri and uses Apple's `shortcuts sign --mode anyone` path, which sends a copy of the shortcut to Apple for validation. Generated intermediate Cherri files are ignored and removed; only the small source file and signed embedded artifact are maintained.
+Generated Cherri intermediates are removed by the target and are not committed.
