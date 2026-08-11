@@ -12,6 +12,8 @@ Schema v4 adds complete provider metadata, precipitation-by-type ranges, day par
 
 Dates are ISO 8601 UTC strings. Optional values are omitted when Apple does not provide them. Rich JSON is canonical SI regardless of `--units`; unit-bearing property names are the contract.
 
+Commands request live native WeatherKit data by default without opening Weather.app. Use `--cached` for an immediate offline read. `source.refresh.requestedAt` and `completedAt` provide before/after timestamps; live data reports `outcome: "updated"` and cache-only data reports `"skipped"`.
+
 ## Command shapes
 
 | Command | JSON shape | Intended use |
@@ -301,6 +303,6 @@ windSpeed: string?                uvIndex: string?
 - Add `--alerts` only when complete alert records are required; compact summaries are already present.
 - Use `all --jsonl --cached` for streaming ingestion.
 - Reserve `--full` for archival/debugging or a paginated MCP resource.
-- Treat stdout as data and stderr as diagnostics.
+- Treat stdout as data and stderr as fatal diagnostics; live request timing is represented structurally and emits no prose.
 - Cache by location `id` plus `current.asOf` or `fetchedAt`, never array position.
 - Check `source.refresh.outcome` and `expiresAt` before describing data as live.

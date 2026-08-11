@@ -42,23 +42,23 @@ The project is named `apple-weather-cli`; its executable is deliberately the sho
 
 ## The decoder
 
-This is not a wrapper around a convenient JSON file or an undocumented HTTP endpoint. Weather.app stores responses as binary WeatherKit v2 FlatBuffers inside its standard CFURL cache, and Apple does not publish the corresponding FlatBuffer schema.
+This is not a wrapper around an undocumented HTTP endpoint. Live requests run a bundled Swift script in Apple's signed `xcrun swift` host and call native `WeatherService`; Weather.app is never launched. Weather.app's local CFURL cache supplies watched-place identity plus app-only news and notice fields, and remains the instant `--cached` fallback.
 
 The decoder was reconstructed by correlating Weather's exported data-model creation symbols and parameter order, FlatBuffer vtable structure, known values visible in Weather.app, and cached payloads containing different forecasts, alerts, and air-quality readings. Small FlatBuffers built directly in the test suite lock those discoveries down without requiring live weather or fixture data copied from a user account.
 
 At runtime the CLI:
 
 1. opens Weather's CFURL SQLite database read-only and selects the newest valid binary response for each coordinate;
-2. follows FlatBuffer root, vtable, indirect table, string, and vector offsets with bounds checks before every read;
-3. maps verified field slots into typed Swift models for current, hourly, daily/day-part, next-hour, alert, air-quality, news, trend, history, location, and provider metadata;
-4. preserves numeric enum values alongside normalized names so unknown future values remain detectable;
-5. projects the full decoded model into bounded, versioned JSON for terminals, scripts, agents, and MCP tools.
+2. decodes cached WeatherKit v2 FlatBuffers for watched-place identity and every app-only cached dataset;
+3. unless `--cached` is present, passes those coordinates to native WeatherKit through Apple's signed Swift toolchain host;
+4. decodes WeatherKit's live `Codable` representation and merges it with app-only cached news/notices;
+5. preserves numeric enum values alongside normalized names and projects the result into bounded, versioned JSON.
 
-For one concrete slice, current conditions live at root slot `1`; condition is field `6`, daylight is `7`, temperature is `31`, and feels-like is `32`. Those positions are part of this project's reconstructed compatibility layer—not a public Apple API. The implementation links no private framework, invokes no private symbol, mutates no Weather data, and forges no Apple request or identity. See [How it works](Documentation/HOW_IT_WORKS.md) for the complete data-flow diagram and verified table map.
+For one concrete cached slice, current conditions live at root slot `1`; condition is field `6`, daylight is `7`, temperature is `31`, and feels-like is `32`. Those positions are part of this project's reconstructed compatibility layer—not a public Apple API. The implementation invokes no private symbol, mutates no Weather data, and modifies no Apple executable, signature, or entitlement. See [How it works](Documentation/HOW_IT_WORKS.md) for the complete data-flow diagram and verified table map.
 
 ## What it returns
 
-Plain `apple-weather` shows the current cached place in a terminal and emits a compact, versioned JSON detail document when piped. Larger collections are opt-in:
+Plain `apple-weather` fetches live conditions for the selected Weather place and emits a compact, versioned JSON detail document when piped. Larger collections are opt-in:
 
 - current conditions and explicit SI units;
 - hourly, 10-day, and next-hour precipitation forecasts;
@@ -80,7 +80,7 @@ apple-weather --cached | jq '{
 }'
 ```
 
-The top-level `schemaVersion` is currently `4`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. `source.refresh.outcome` is one of `cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`.
+The top-level `schemaVersion` is currently `4`. Property names include their normalized unit (`temperatureCelsius`, `windSpeedMetersPerSecond`, and so on), dates are ISO 8601, and optional unavailable values are omitted. A live request reports `source.refresh.outcome: "updated"`; `--cached` reports `"skipped"`.
 
 ### Condition artwork
 
@@ -140,9 +140,10 @@ These are compact, semantic condition icons—not the full-screen animated scene
 
 ### Runtime
 
-- macOS 13 Ventura or newer; the cache decoder is currently verified against Weather 6.0 on macOS 26.3.
+- macOS 15 Sequoia or newer for live WeatherKit; the cache decoder itself targets macOS 13 and is currently verified against Weather 6.0 on macOS 26.3.
 - Apple's built-in Weather app, opened at least once so its local cache exists.
-- Network access when requesting a refresh.
+- Xcode or Xcode Command Line Tools providing Apple's signed `xcrun swift` host.
+- Network access for live requests; `--cached` is offline and does not launch Weather.app.
 - Location Services permission for **apple-weather-cli** only when `location`, `current --locate`, or `all --include-precise-location` is used.
 - Shortcuts is optional and used only by `forecast` and `at` for uncached searches.
 
@@ -151,7 +152,7 @@ Weather's local storage is an undocumented implementation detail and can change 
 ### Build
 
 - [mise](https://mise.jdx.dev/) for the pinned toolchain.
-- Xcode or Xcode Command Line Tools with a macOS SDK.
+- Xcode or Xcode Command Line Tools with a macOS SDK and WeatherKit framework.
 - Swift 6.3.3, pinned in [`.mise.toml`](.mise.toml). Development is verified with Xcode 26.6 on Apple Silicon.
 
 The package targets macOS 13, uses Swift 6 language mode and strict concurrency, Swift Package Manager, [swift-argument-parser 1.8.2](https://github.com/apple/swift-argument-parser), Swift Testing, Core Location, and the system SQLite library.
@@ -215,8 +216,11 @@ apple-weather all --jsonl --cached
 apple-weather all --full --pretty
 apple-weather show Vancouver --full
 
-# Immediate cache read with no refresh request
+# Immediate cache read with no network request
 apple-weather show Vancouver --cached
+
+# Live WeatherKit request without opening Weather.app
+apple-weather show Vancouver
 
 # Explicit current-location views
 apple-weather current
@@ -284,11 +288,11 @@ Precise location is opt-in because it can expose a street address. Without that 
 
 ## Live refresh and saved places
 
-Weather.app has no CLI executable. `apple-weather` asks macOS to open the registered `weather://` URL in the background (`open -gj`), waits for a fresh cache timestamp or fresh payload, then reads the newest valid response for each coordinate. Weather does not need to remain visibly open.
+Weather.app has no CLI executable. For live data, `apple-weather` runs its small WeatherKit script inside Apple's unmodified, signed `xcrun swift` development host. The script calls `WeatherService`, which talks to the system Weather services directly; it does not launch Weather.app or use the `weather://` URL.
 
-The background daemon may refresh saved places on different schedules, so each location carries its own `fetchedAt` and `expiresAt`. A partial refresh never drops the rest of the watch list: the repository selects the newest valid payload per coordinate across the cache.
+The app's read-only cache is still valuable because it provides the saved-place list, friendly location identity, and app-only cached fields. Each location carries its own `fetchedAt` and `expiresAt`, and `--cached` reads those snapshots immediately without starting the Swift host or making a network request.
 
-The implementation does not forge Apple's code signature, copy private entitlements, extract credentials, or call WeatherKit as Weather.app. It reads files already owned by the signed-in macOS user.
+A normal standalone WeatherKit executable requires Apple's provisioned WeatherKit capability. This project instead executes source inside the Apple-signed Swift interpreter already shipped with Xcode or Command Line Tools. It does not alter that host, forge a signature, copy an entitlement, extract credentials, or impersonate Weather.app. This development-host behavior is unsupported and could change in a future Apple toolchain release.
 
 ## Automator
 
@@ -310,7 +314,8 @@ $HOME/.local/bin/apple-weather all --cached
 
 ```text
 apple-weather
-├── hidden Weather refresh request
+├── Apple-signed Swift host
+│   └── WeatherKit / weatherd live request
 ├── typed, read-only SQLite cache repository
 │   └── WeatherKit v2 FlatBuffer decoder
 ├── schema-v4 Codable JSON models

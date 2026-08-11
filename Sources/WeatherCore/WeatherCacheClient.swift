@@ -1,6 +1,6 @@
 import Foundation
 
-public struct WeatherCacheClient<Runner: CommandRunning>: Sendable {
+public struct WeatherCacheClient: Sendable {
     public enum CacheError: Error, LocalizedError {
         case unavailable(String)
         case noWeatherData
@@ -15,15 +15,12 @@ public struct WeatherCacheClient<Runner: CommandRunning>: Sendable {
         }
     }
 
-    private let runner: Runner
     private let dataDirectoryURL: URL
     private let store: WeatherCacheStore
 
     public init(
-        runner: Runner,
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
-        self.runner = runner
         let cache = homeDirectory.appending(
             path: "Library/Containers/com.apple.weather/Data/Library/Caches/com.apple.weather",
             directoryHint: .isDirectory
@@ -70,46 +67,6 @@ public struct WeatherCacheClient<Runner: CommandRunning>: Sendable {
         }
         guard !locations.isEmpty else { throw CacheError.noWeatherData }
         return RichWeatherDocument(refresh: refresh, locations: locations)
-    }
-
-    public func refreshAndWait(
-        timeout: TimeInterval = 12,
-        pollInterval: TimeInterval = 0.25
-    ) throws -> RichWeatherRefresh {
-        let requestedAt = Date.now
-        let previousTimestamp = try? latestTimestamp()
-        let wasFresh = (try? loadAll().isFresh(at: requestedAt)) == true
-
-        let result = try runner.run(
-            executable: URL(fileURLWithPath: "/usr/bin/open"),
-            arguments: ["-gj", "weather://"]
-        )
-        guard result.status == 0 else {
-            throw CacheError.unavailable(
-                result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
-        }
-
-        if wasFresh {
-            return RichWeatherRefresh(requestedAt: requestedAt, outcome: .cacheAlreadyFresh)
-        }
-
-        let deadline = requestedAt.addingTimeInterval(timeout)
-        repeat {
-            if let timestamp = try? latestTimestamp(), timestamp != previousTimestamp {
-                return RichWeatherRefresh(requestedAt: requestedAt, outcome: .updated)
-            }
-            if (try? loadAll().isFresh(at: Date.now)) == true {
-                return RichWeatherRefresh(requestedAt: requestedAt, outcome: .updated)
-            }
-            Thread.sleep(forTimeInterval: pollInterval)
-        } while Date.now < deadline
-
-        return RichWeatherRefresh(requestedAt: requestedAt, outcome: .timedOut)
-    }
-
-    private func latestTimestamp() throws -> String? {
-        try store.rows(queryNamed: "latest-weather").first?.timestamp
     }
 
     private func locationNames() throws -> [NamedCoordinate] {
@@ -192,15 +149,5 @@ public struct WeatherCacheClient<Runner: CommandRunning>: Sendable {
             let longitudeDelta = self.longitude - longitude
             return (latitudeDelta * latitudeDelta) + (longitudeDelta * longitudeDelta)
         }
-    }
-}
-
-extension RichWeatherDocument {
-    fileprivate func isFresh(at date: Date) -> Bool {
-        !locations.isEmpty
-            && locations.allSatisfy { location in
-                guard let expiresAt = location.expiresAt else { return false }
-                return expiresAt > date
-            }
     }
 }

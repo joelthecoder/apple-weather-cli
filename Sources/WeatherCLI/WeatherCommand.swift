@@ -28,7 +28,7 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.7.0",
+        version: "0.7.1",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -37,7 +37,7 @@ struct WeatherCommand: ParsableCommand {
     )
 
     struct CacheOptions: ParsableArguments {
-        @Flag(name: [.short, .long], help: "Read immediately without requesting a refresh.")
+        @Flag(name: [.short, .long], help: "Read Weather.app's cache without a live request.")
         var cached = false
 
         @Flag(name: [.short, .long], help: "Pretty-print JSON.")
@@ -128,12 +128,16 @@ extension WeatherCommand {
         var locate = false
 
         mutating func run() throws {
-            var document = try loadWeather(cached: options.cache.cached)
+            var document = try loadCachedWeather(options.cache)
             if locate {
                 let precise = try PreciseLocationClient(runner: ProcessRunner()).locate()
                 document = document.includingPreciseLocation(precise)
             }
-            let weather = try selectWeather(in: document)
+            let selected = try selectWeather(in: document)
+            document = try refreshing([selected], from: document, options: options.cache)
+            guard let weather = document.locations.first else {
+                throw ValidationError("No weather location was selected.")
+            }
             try emitDetail(weather, from: document, options: options)
         }
     }
@@ -149,7 +153,7 @@ extension WeatherCommand {
         var format: OutputFormat = .auto
 
         mutating func run() throws {
-            let document = try loadWeather(cached: cache.cached)
+            let document = try loadCachedWeather(cache)
             let index = document.locationIndex()
             let isTerminal = isatty(STDOUT_FILENO) == 1
             if format == .text || (format == .auto && isTerminal) {
@@ -177,13 +181,17 @@ extension WeatherCommand {
         @OptionGroup var options: DetailOptions
 
         mutating func run() throws {
-            let document = try loadWeather(cached: options.cache.cached)
-            let weather = try selectWeather(
-                in: document,
+            let cached = try loadCachedWeather(options.cache)
+            let selected = try selectWeather(
+                in: cached,
                 query: place,
                 latitude: latitude,
                 longitude: longitude
             )
+            let document = try refreshing([selected], from: cached, options: options.cache)
+            guard let weather = document.locations.first else {
+                throw ValidationError("No weather location was selected.")
+            }
             try emitDetail(weather, from: document, options: options)
         }
     }
@@ -205,7 +213,7 @@ extension WeatherCommand {
         var includePreciseLocation = false
 
         mutating func run() throws {
-            var document = try loadWeather(cached: cache.cached)
+            var document = try loadWeather(cache)
             if includePreciseLocation {
                 let precise = try PreciseLocationClient(runner: ProcessRunner()).locate()
                 document = document.includingPreciseLocation(precise)
@@ -381,8 +389,11 @@ extension WeatherCommand {
         )
 
         mutating func run() throws {
-            let document = try WeatherCacheClient(runner: ProcessRunner()).loadAll()
+            let document = try WeatherCacheClient().loadAll()
             print("✓ Weather.app cache readable (\(document.locations.count) locations)")
+            _ = try WeatherLiveClient(runner: ProcessRunner()).refresh(
+                Array(document.locations.prefix(1)))
+            print("✓ Live Apple Weather service reachable")
             if FileManager.default.isExecutableFile(atPath: "/usr/bin/shortcuts"),
                 try ShortcutClient(runner: ProcessRunner()).isInstalled()
             {
@@ -395,20 +406,35 @@ extension WeatherCommand {
     }
 }
 
-private func loadWeather(cached: Bool) throws -> RichWeatherDocument {
-    let client = WeatherCacheClient(runner: ProcessRunner())
+private func loadWeather(_ options: WeatherCommand.CacheOptions) throws -> RichWeatherDocument {
+    let cached = try loadCachedWeather(options)
+    return try refreshing(cached.locations, from: cached, options: options)
+}
+
+private func loadCachedWeather(
+    _ options: WeatherCommand.CacheOptions
+) throws -> RichWeatherDocument {
     let now = Date.now
-    let refresh =
-        cached
-        ? RichWeatherRefresh(requestedAt: now, outcome: .skipped)
-        : try client.refreshAndWait()
-    if refresh.outcome == .timedOut {
-        fputs(
-            "warning: Weather.app did not update before the timeout; returning cached data\n",
-            stderr
-        )
+    return try WeatherCacheClient().loadAll(
+        refresh: RichWeatherRefresh(requestedAt: now, outcome: .skipped)
+    )
+}
+
+private func refreshing(
+    _ locations: [RichLocationWeather],
+    from cached: RichWeatherDocument,
+    options: WeatherCommand.CacheOptions
+) throws -> RichWeatherDocument {
+    guard !options.cached else {
+        return RichWeatherDocument(refresh: cached.source.refresh, locations: locations)
     }
-    return try client.loadAll(refresh: refresh)
+    let now = Date.now
+    let live = try WeatherLiveClient(runner: ProcessRunner()).refresh(locations)
+    return RichWeatherDocument(
+        refresh: RichWeatherRefresh(requestedAt: now, outcome: .updated),
+        transport: "WeatherKit live service + Weather.app local cache",
+        locations: live
+    )
 }
 
 private func selectWeather(

@@ -5,6 +5,8 @@ BIN := .build/release/apple-weather
 LOCATION_BIN := .build/release/apple-weather-location
 RESOURCE_BUNDLE := .build/release/apple-weather-cli_WeatherCLI.bundle
 INSTALLED_RESOURCE_BUNDLE := $(INSTALL_DIR)/apple-weather-cli_WeatherCLI.bundle
+CORE_RESOURCE_BUNDLE := .build/release/apple-weather-cli_WeatherCore.bundle
+INSTALLED_CORE_RESOURCE_BUNDLE := $(INSTALL_DIR)/apple-weather-cli_WeatherCore.bundle
 LOCATION_APP := $(abspath $(INSTALL_DIR)/../libexec/apple-weather/AppleWeatherLocation.app)
 
 AUTOMATOR_DIR ?= $(HOME)/Library/Services
@@ -46,6 +48,7 @@ install: build ## Install the CLI, resources, icon, and location helper
 	install -d "$(INSTALL_DIR)"
 	install -m 755 "$(BIN)" "$(INSTALL_DIR)/apple-weather"
 	/usr/bin/ditto "$(RESOURCE_BUNDLE)" "$(INSTALLED_RESOURCE_BUNDLE)"
+	/usr/bin/ditto "$(CORE_RESOURCE_BUNDLE)" "$(INSTALLED_CORE_RESOURCE_BUNDLE)"
 	install -d "$(LOCATION_APP)/Contents/MacOS"
 	install -m 644 "Integrations/AppleWeatherLocation.app/Contents/Info.plist" "$(LOCATION_APP)/Contents/Info.plist"
 	install -m 755 "$(LOCATION_BIN)" "$(LOCATION_APP)/Contents/MacOS/apple-weather-location"
@@ -62,4 +65,5 @@ install-automator: install ## Install the Show Weather Automator Quick Action
 uninstall: ## Uninstall apple-weather (keeps the optional Quick Action)
 	rm -f "$(INSTALL_DIR)/apple-weather"
 	@if [ -d "$(INSTALLED_RESOURCE_BUNDLE)" ]; then rm -R "$(INSTALLED_RESOURCE_BUNDLE)"; fi
+	@if [ -d "$(INSTALLED_CORE_RESOURCE_BUNDLE)" ]; then rm -R "$(INSTALLED_CORE_RESOURCE_BUNDLE)"; fi
 	@if [ -d "$(LOCATION_APP)" ]; then rm -R "$(LOCATION_APP)"; fi
