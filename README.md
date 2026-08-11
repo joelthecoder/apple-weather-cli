@@ -201,6 +201,11 @@ apple-weather show 49.260,-123.114 --pretty
 # Add only the forecast horizons needed by the caller
 apple-weather show Vancouver --hourly 6 --daily 3 --minutes 12 --alerts --pretty
 
+# Sparse JSON containing only named sections
+apple-weather current --include current --pretty
+apple-weather show Vancouver --include location,current,today,air-quality,alerts --pretty
+apple-weather show Vancouver --include location,current,hourly,daily --hourly 6 --daily 3 --pretty
+
 # Compact summaries for every place (~18 KB for 12 places)
 apple-weather all --pretty
 apple-weather all --jsonl --cached
@@ -233,6 +238,28 @@ apple-weather doctor
 # Machine-readable schema for MCP/tool generation and validation
 apple-weather schema > schema-v3.json
 ```
+
+### Selective JSON with `--include`
+
+`--include` is available on the default command, `current`, and `show`. It is a comma-separated, exact section projection. When present, unrequested sections are omitted rather than emitted as empty objects or arrays. The schema envelope (`schemaVersion`, `generatedAt`, and `source`) plus the stable coordinate `id` always remain so every response is versioned, attributable, and identifiable.
+
+| Section | Contents | Default bound |
+|---|---|---:|
+| `location` | Place name, secondary name, rounded coordinates, country, time zone, and opt-in current-location marker/address | one object |
+| `current` | Observation time, condition/artwork/emoji, temperature, humidity, UV, wind, and precipitation summary | one object |
+| `today` | Today's condition, high/low, precipitation/snowfall, sunrise, and sunset summary | one object |
+| `air-quality` | AQ index, scale, category, and primary pollutant summary | one object |
+| `alerts` | Compact active-alert descriptions, severity, source, times, and detail URL | all active summaries |
+| `alert-details` | Complete active alerts including areas, classifications, attribution, and localized messages | all active records |
+| `hourly` | Rich hourly forecast records | 6; override with `--hourly N` |
+| `daily` | Rich daily forecast records | 3; override with `--daily N` |
+| `next-hour` | Minute precipitation records | 12; override with `--minutes N` |
+
+The numeric horizon flags imply their matching section even if it is absent from the list. Likewise, `--alerts` implies `alert-details`. `--include` always produces JSON and cannot be combined with `--format text` or `--full`.
+
+Use `--include` for predictable section-level tool responses, `jq` for one-off leaf-field extraction, and `--full` only for lossless debugging or decoder research. Without `--include`, all existing compact command shapes remain unchanged.
+
+As a rough real-cache comparison, `current --include current` is about 0.7 KB, the normal compact current document about 2 KB, and one `current --full` payload about 230 KB. Exact sizes vary with alerts and forecast availability.
 
 `show Sunmere` can be ambiguous when Weather contains Current Location, Home, and a saved Sunmere. `locations` prints IDs such as `46.230,-80.670`; passing that ID selects exactly one record. `show --lat 49.260 --lon=-123.114` also selects the nearest cached coordinate. Use `at 'latitude, longitude'` for a coordinate not in the cache.
 

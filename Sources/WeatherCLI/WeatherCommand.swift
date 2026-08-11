@@ -26,7 +26,7 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.4.0",
+        version: "0.5.0",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
             Location.self, Schema.self, Setup.self, Doctor.self,
@@ -60,6 +60,13 @@ struct WeatherCommand: ParsableCommand {
         @Flag(name: .long, help: "Include complete alert records.")
         var alerts = false
 
+        @Option(
+            name: .long,
+            help:
+                "Return only comma-separated JSON sections: location,current,today,air-quality,alerts,alert-details,hourly,daily,next-hour."
+        )
+        var include: String?
+
         @Option(name: .long, help: "Output format: auto, json, or text.")
         var format: OutputFormat = .auto
 
@@ -68,6 +75,42 @@ struct WeatherCommand: ParsableCommand {
 
         @Flag(name: .long, help: "Disable ANSI colors in text output.")
         var noColor = false
+
+        mutating func validate() throws {
+            guard hourly >= 0, daily >= 0, minutes >= 0 else {
+                throw ValidationError("Forecast counts cannot be negative.")
+            }
+            if include != nil, full {
+                throw ValidationError("Use either --include or --full, not both.")
+            }
+            if include != nil, format == .text {
+                throw ValidationError(
+                    "--include produces JSON and cannot be used with --format text.")
+            }
+            _ = try selectedSections()
+        }
+
+        func selectedSections() throws -> Set<WeatherSection>? {
+            guard let include else { return nil }
+            let names = include.split(separator: ",", omittingEmptySubsequences: false).map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard !names.isEmpty, names.allSatisfy({ !$0.isEmpty }) else {
+                throw ValidationError("--include requires one or more section names.")
+            }
+
+            var sections: Set<WeatherSection> = []
+            for name in names {
+                guard let section = WeatherSection(rawValue: name) else {
+                    let choices = WeatherSection.allCases.map(\.rawValue).joined(separator: ",")
+                    throw ValidationError(
+                        "Unknown include section '\(name)'. Available sections: \(choices)."
+                    )
+                }
+                sections.insert(section)
+            }
+            return sections
+        }
     }
 }
 
@@ -434,7 +477,10 @@ private func emitDetail(
     options: WeatherCommand.DetailOptions
 ) throws {
     let isTerminal = isatty(STDOUT_FILENO) == 1
-    if options.format == .text || (options.format == .auto && isTerminal) {
+    let selectedSections = try options.selectedSections()
+    if options.format == .text
+        || (options.format == .auto && isTerminal && selectedSections == nil)
+    {
         let hasColor =
             !options.noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
             && isTerminal
@@ -452,6 +498,20 @@ private func emitDetail(
             locations: [weather]
         )
         print(try encodeJSON(selected, pretty: options.cache.pretty))
+    } else if var selectedSections {
+        if options.hourly > 0 { selectedSections.insert(.hourly) }
+        if options.daily > 0 { selectedSections.insert(.daily) }
+        if options.minutes > 0 { selectedSections.insert(.nextHour) }
+        if options.alerts { selectedSections.insert(.alertDetails) }
+
+        let selection = document.selection(
+            for: weather,
+            sections: selectedSections,
+            hourlyCount: options.hourly > 0 ? options.hourly : 6,
+            dailyCount: options.daily > 0 ? options.daily : 3,
+            minuteCount: options.minutes > 0 ? options.minutes : 12
+        )
+        print(try encodeJSON(selection, pretty: options.cache.pretty))
     } else {
         let detail = document.detail(
             for: weather,

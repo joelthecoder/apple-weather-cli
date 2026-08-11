@@ -33,6 +33,40 @@ struct WeatherProjectionTests {
         #expect(detail.alerts.isEmpty)
     }
 
+    @Test("Section projections omit everything not requested")
+    func sectionProjection() throws {
+        let weather = place(latitude: 46.123, longitude: -80.568)
+        let document = RichWeatherDocument(locations: [weather])
+        let selection = document.selection(
+            for: weather,
+            sections: [.location, .alerts, .hourly]
+        )
+
+        #expect(selection.location?.name == "Sunmere")
+        #expect(selection.current == nil)
+        #expect(selection.alerts?.isEmpty == true)
+        #expect(selection.hourly?.isEmpty == true)
+        #expect(selection.daily == nil)
+
+        let data = try JSONEncoder().encode(selection)
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(object["id"] != nil)
+        #expect(object["location"] != nil)
+        #expect(object["alerts"] != nil)
+        #expect(object["hourly"] != nil)
+        #expect(object["current"] == nil)
+        #expect(object["daily"] == nil)
+    }
+
+    @Test("Section names are stable CLI values")
+    func sectionNames() {
+        #expect(
+            WeatherSection.allCases.map(\.rawValue) == [
+                "location", "current", "today", "air-quality", "alerts", "alert-details",
+                "hourly", "daily", "next-hour",
+            ])
+    }
+
     private func place(latitude: Double, longitude: Double) -> RichLocationWeather {
         RichLocationWeather(
             location: RichLocation(

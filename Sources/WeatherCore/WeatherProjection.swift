@@ -92,6 +92,34 @@ public struct WeatherDetailDocument: Codable, Sendable {
     public let alerts: [RichWeatherAlert]
 }
 
+public enum WeatherSection: String, CaseIterable, Codable, Sendable {
+    case location
+    case current
+    case today
+    case airQuality = "air-quality"
+    case alerts
+    case alertDetails = "alert-details"
+    case hourly
+    case daily
+    case nextHour = "next-hour"
+}
+
+public struct WeatherSelectionDocument: Codable, Sendable {
+    public let schemaVersion: Int
+    public let generatedAt: Date
+    public let source: RichWeatherSource
+    public let id: String
+    public let location: RichLocation?
+    public let current: WeatherCurrentSummary?
+    public let today: WeatherDaySummary?
+    public let airQuality: WeatherAirQualitySummary?
+    public let alerts: [WeatherAlertSummary]?
+    public let alertDetails: [RichWeatherAlert]?
+    public let hourly: [RichHourlyForecast]?
+    public let daily: [RichDailyForecast]?
+    public let nextHour: [RichMinuteForecast]?
+}
+
 extension RichWeatherDocument {
     public func summarized() -> WeatherSummaryDocument {
         WeatherSummaryDocument(
@@ -141,6 +169,34 @@ extension RichWeatherDocument {
             daily: Array(weather.daily.prefix(max(0, dailyCount))),
             nextHour: Array(weather.nextHour.prefix(max(0, minuteCount))),
             alerts: includeAlerts ? weather.alerts : []
+        )
+    }
+
+    public func selection(
+        for weather: RichLocationWeather,
+        sections: Set<WeatherSection>,
+        hourlyCount: Int = 6,
+        dailyCount: Int = 3,
+        minuteCount: Int = 12
+    ) -> WeatherSelectionDocument {
+        let summary = weather.summary
+        return WeatherSelectionDocument(
+            schemaVersion: schemaVersion,
+            generatedAt: generatedAt,
+            source: source,
+            id: weather.locationID,
+            location: sections.contains(.location) ? weather.location : nil,
+            current: sections.contains(.current) ? summary.current : nil,
+            today: sections.contains(.today) ? summary.today : nil,
+            airQuality: sections.contains(.airQuality) ? summary.airQuality : nil,
+            alerts: sections.contains(.alerts) ? summary.alerts : nil,
+            alertDetails: sections.contains(.alertDetails) ? weather.alerts : nil,
+            hourly: sections.contains(.hourly)
+                ? Array(weather.hourly.prefix(max(0, hourlyCount))) : nil,
+            daily: sections.contains(.daily)
+                ? Array(weather.daily.prefix(max(0, dailyCount))) : nil,
+            nextHour: sections.contains(.nextHour)
+                ? Array(weather.nextHour.prefix(max(0, minuteCount))) : nil
         )
     }
 }

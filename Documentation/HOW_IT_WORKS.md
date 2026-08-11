@@ -128,6 +128,7 @@ The in-memory model always retains the full decoded response. Commands project i
 full model (~megabytes for many places)
 ├── location index       apple-weather locations
 ├── one-place detail     apple-weather / current / show
+├── sparse sections      --include current,today,...
 ├── all summaries        apple-weather all
 ├── bounded collections  show --hourly N --daily N --minutes N
 └── unprojected payload  --full

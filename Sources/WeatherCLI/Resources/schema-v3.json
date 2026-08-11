@@ -4,6 +4,7 @@
   "title": "apple-weather schema-v3 command output",
   "oneOf": [
     { "$ref": "#/$defs/detailDocument" },
+    { "$ref": "#/$defs/selectionDocument" },
     { "$ref": "#/$defs/summaryDocument" },
     { "$ref": "#/$defs/locationIndexDocument" },
     { "$ref": "#/$defs/richDocument" }
@@ -204,6 +205,27 @@
             "daily": { "$ref": "#/$defs/forecastArray" },
             "nextHour": { "$ref": "#/$defs/forecastArray" },
             "alerts": { "$ref": "#/$defs/forecastArray" }
+          }
+        }
+      ]
+    },
+    "selectionDocument": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string" },
+            "location": { "$ref": "#/$defs/location" },
+            "current": { "$ref": "#/$defs/currentSummary" },
+            "today": { "$ref": "#/$defs/daySummary" },
+            "airQuality": { "$ref": "#/$defs/airQualitySummary" },
+            "alerts": { "type": "array", "items": { "$ref": "#/$defs/alertSummary" } },
+            "alertDetails": { "$ref": "#/$defs/forecastArray" },
+            "hourly": { "$ref": "#/$defs/forecastArray" },
+            "daily": { "$ref": "#/$defs/forecastArray" },
+            "nextHour": { "$ref": "#/$defs/forecastArray" }
           }
         }
       ]

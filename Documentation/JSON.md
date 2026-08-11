@@ -1,6 +1,6 @@
 # JSON and MCP reference
 
-This document is the property catalog for `apple-weather` 0.4.x. All rich commands emit `schemaVersion: 3`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
+This document is the property catalog for `apple-weather` 0.5.x. All rich commands emit `schemaVersion: 3`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
 
 The bundled [JSON Schema](../Sources/WeatherCLI/Resources/schema-v3.json) can be printed without reading weather data:
 
@@ -18,6 +18,7 @@ Schema v3 adds the required `WeatherArtwork.emoji` fallback. The immutable [sche
 | `apple-weather current` | `WeatherDetailDocument` | small | Explicit current conditions |
 | `apple-weather locations` | `WeatherLocationIndexDocument` | very small | Discover valid names and IDs |
 | `apple-weather show PLACE` | `WeatherDetailDocument` | small/bounded | One cached place |
+| `apple-weather [current\|show] --include SECTIONS` | `WeatherSelectionDocument` | sparse/bounded | Exact section projection |
 | `apple-weather all` | `WeatherSummaryDocument` | medium | Compare all watched places |
 | `apple-weather all --jsonl` | one `WeatherLocationSummary` per line | streamable | Pipelines and ingestion |
 | `apple-weather ... --full` | `RichWeatherDocument` | potentially huge | Lossless export |
@@ -89,6 +90,25 @@ Adds `locations: WeatherLocationSummary[]` to the common envelope.
 | `daily` | `RichDailyForecast[]` | At most `--daily N` items; empty by default. |
 | `nextHour` | `RichMinuteForecast[]` | At most `--minutes N` items; empty by default. |
 | `alerts` | `RichWeatherAlert[]` | Complete alerts when `--alerts` is supplied; empty by default. |
+
+### `WeatherSelectionDocument`
+
+Supplying `--include` replaces the normal detail projection with a sparse selection document. The common envelope and stable `id` are always present. Every other property is omitted unless requested or implied by a count/detail flag.
+
+| Property | Type | Included by |
+|---|---|---|
+| `id` | string | Always; stable rounded-coordinate selector. |
+| `location` | `RichLocation?` | `--include location` |
+| `current` | `WeatherCurrentSummary?` | `--include current` |
+| `today` | `WeatherDaySummary?` | `--include today` |
+| `airQuality` | `WeatherAirQualitySummary?` | `--include air-quality` |
+| `alerts` | `WeatherAlertSummary[]?` | `--include alerts` |
+| `alertDetails` | `RichWeatherAlert[]?` | `--include alert-details` or `--alerts` |
+| `hourly` | `RichHourlyForecast[]?` | `--include hourly` or `--hourly N` |
+| `daily` | `RichDailyForecast[]?` | `--include daily` or `--daily N` |
+| `nextHour` | `RichMinuteForecast[]?` | `--include next-hour` or `--minutes N` |
+
+When a forecast section is named without an explicit count, the CLI returns 6 hourly, 3 daily, or 12 next-hour records. Explicit counts replace those defaults. Unrequested properties are absent, not `null`. `--include` is incompatible with `--format text` and `--full`; omitting it preserves the standard `WeatherDetailDocument` contract.
 
 ### `WeatherLocationSummary`
 
