@@ -10,7 +10,8 @@
 @weather = getCurrentWeather()
 if ShortcutInput {
     @query = getText(ShortcutInput)
-    @weather = getCurrentWeather("{@query}")
+    @location = streetAddress("{@query}", "", "", "", "", 0)
+    @weather = getCurrentWeather("{@location}")
 }
 
 const locationDetails = getWeatherDetail(@weather, "Location")
