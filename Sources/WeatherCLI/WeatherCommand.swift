@@ -14,107 +14,228 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.2.0",
+        version: "0.3.0",
         subcommands: [
-            All.self, Current.self, Forecast.self, Location.self, Setup.self, Doctor.self,
+            Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
+            Location.self, Schema.self, Setup.self, Doctor.self,
         ],
-        defaultSubcommand: All.self
+        defaultSubcommand: Current.self
     )
-}
 
-extension WeatherCommand {
-    struct All: ParsableCommand {
-        static let configuration = CommandConfiguration(
-            abstract: "Export every Weather.app location and rich cached dataset as JSON."
-        )
-
-        @Flag(name: .long, help: "Read immediately without requesting a background refresh.")
+    struct CacheOptions: ParsableArguments {
+        @Flag(name: [.short, .long], help: "Read immediately without requesting a refresh.")
         var cached = false
 
-        @Flag(name: .long, help: "Include precise coordinates and address (may prompt once).")
-        var includePreciseLocation = false
-
-        @Flag(name: .long, help: "Pretty-print JSON.")
+        @Flag(name: [.short, .long], help: "Pretty-print JSON.")
         var pretty = false
-
-        mutating func run() throws {
-            var document = try loadWeather(cached: cached)
-            if includePreciseLocation {
-                let location = try PreciseLocationClient(runner: ProcessRunner()).locate()
-                document = document.includingPreciseLocation(location)
-            }
-            print(try encodeJSON(document, pretty: pretty))
-        }
     }
 
-    struct Current: ParsableCommand {
-        static let configuration = CommandConfiguration(
-            abstract: "Show current conditions from the rich Weather.app dataset."
-        )
+    struct DetailOptions: ParsableArguments {
+        @OptionGroup var cache: CacheOptions
 
-        @Flag(name: .long, help: "Read immediately without requesting a background refresh.")
-        var cached = false
+        @Flag(name: [.short, .long], help: "Return the complete unprojected location payload.")
+        var full = false
 
-        @Flag(name: .long, help: "Use macOS Location Services to identify the current place.")
-        var locate = false
+        @Option(name: .long, help: "Include this many hourly forecast records.")
+        var hourly = 0
+
+        @Option(name: .long, help: "Include this many daily forecast records.")
+        var daily = 0
+
+        @Option(name: .long, help: "Include this many next-hour minute records.")
+        var minutes = 0
+
+        @Flag(name: .long, help: "Include complete alert records.")
+        var alerts = false
 
         @Option(name: .long, help: "Output format: auto, json, or text.")
         var format: OutputFormat = .auto
 
-        @Flag(name: .long, help: "Pretty-print JSON.")
+        @Flag(name: .long, help: "Disable ANSI colors in text output.")
+        var noColor = false
+    }
+}
+
+extension WeatherCommand {
+    struct Current: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Show a compact current-location forecast (default)."
+        )
+
+        @OptionGroup var options: DetailOptions
+
+        @Flag(name: .long, help: "Use Location Services to identify the current cached place.")
+        var locate = false
+
+        mutating func run() throws {
+            var document = try loadWeather(cached: options.cache.cached)
+            if locate {
+                let precise = try PreciseLocationClient(runner: ProcessRunner()).locate()
+                document = document.includingPreciseLocation(precise)
+            }
+            let weather = try selectWeather(in: document)
+            try emitDetail(weather, from: document, options: options)
+        }
+    }
+
+    struct Locations: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "List cached Weather.app places and stable coordinate IDs."
+        )
+
+        @OptionGroup var cache: CacheOptions
+
+        @Option(name: .long, help: "Output format: auto, json, or text.")
+        var format: OutputFormat = .auto
+
+        mutating func run() throws {
+            let document = try loadWeather(cached: cache.cached)
+            let index = document.locationIndex()
+            let isTerminal = isatty(STDOUT_FILENO) == 1
+            if format == .text || (format == .auto && isTerminal) {
+                print(LocationIndexRenderer().render(index.locations))
+            } else {
+                print(try encodeJSON(index, pretty: cache.pretty))
+            }
+        }
+    }
+
+    struct Show: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Show one cached place by name, ID, or nearby coordinates."
+        )
+
+        @Argument(help: "Cached place name or ID from 'apple-weather locations'.")
+        var place: String?
+
+        @Option(name: [.customLong("lat"), .long], help: "Latitude of a cached place.")
+        var latitude: Double?
+
+        @Option(name: [.customLong("lon"), .long], help: "Longitude of a cached place.")
+        var longitude: Double?
+
+        @OptionGroup var options: DetailOptions
+
+        mutating func run() throws {
+            let document = try loadWeather(cached: options.cache.cached)
+            let weather = try selectWeather(
+                in: document,
+                query: place,
+                latitude: latitude,
+                longitude: longitude
+            )
+            try emitDetail(weather, from: document, options: options)
+        }
+    }
+
+    struct All: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Export compact summaries for every cached place."
+        )
+
+        @OptionGroup var cache: CacheOptions
+
+        @Flag(name: [.short, .long], help: "Return the complete unprojected payloads.")
+        var full = false
+
+        @Flag(name: .long, help: "Write one location per line for streaming consumers.")
+        var jsonl = false
+
+        @Flag(name: .long, help: "Add an opt-in precise address to the nearest place.")
+        var includePreciseLocation = false
+
+        mutating func run() throws {
+            var document = try loadWeather(cached: cache.cached)
+            if includePreciseLocation {
+                let precise = try PreciseLocationClient(runner: ProcessRunner()).locate()
+                document = document.includingPreciseLocation(precise)
+            }
+
+            if jsonl {
+                let values: [any Encodable] =
+                    full
+                    ? document.locations.map { $0 as any Encodable }
+                    : document.locations.map { $0.summary as any Encodable }
+                for value in values {
+                    print(try encodeJSON(AnyEncodable(value), pretty: false))
+                }
+            } else if full {
+                print(try encodeJSON(document, pretty: cache.pretty))
+            } else {
+                print(try encodeJSON(document.summarized(), pretty: cache.pretty))
+            }
+        }
+    }
+
+    struct At: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Fetch an uncached coordinate through the optional Shortcuts bridge."
+        )
+
+        @Argument(
+            help: "Comma-separated latitude, longitude; quote the pair when it contains a space."
+        )
+        var coordinate: String
+
+        @Option(name: .long, help: "Output format: auto, json, or text.")
+        var format: OutputFormat = .auto
+
+        @Flag(name: [.short, .long], help: "Pretty-print JSON.")
         var pretty = false
 
         @Flag(name: .long, help: "Disable ANSI colors.")
         var noColor = false
 
-        mutating func run() throws {
-            var document = try loadWeather(cached: cached)
-            if locate {
-                let location = try PreciseLocationClient(runner: ProcessRunner()).locate()
-                document = document.includingPreciseLocation(location)
-            }
-            guard
-                let weather = document.locations.first(where: {
-                    $0.location.isCurrentLocation == true
-                }) ?? document.locations.first
-            else { throw ValidationError("No cached current conditions were found.") }
-
-            let isTerminal = isatty(STDOUT_FILENO) == 1
-            let emitsJSON = format == .json || (format == .auto && !isTerminal)
-            if emitsJSON {
-                let selected = RichWeatherDocument(
-                    generatedAt: document.generatedAt,
-                    refresh: document.source.refresh,
-                    locations: [weather]
+        mutating func validate() throws {
+            guard let (latitude, longitude) = parsedCoordinate else {
+                throw ValidationError(
+                    "Use latitude, longitude, for example '48.857, 2.352'."
                 )
-                print(try encodeJSON(selected, pretty: pretty))
-            } else {
-                let hasColor =
-                    !noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
-                    && isTerminal
-                print(RichCurrentRenderer().render(weather, color: hasColor))
+            }
+            guard (-90...90).contains(latitude) else {
+                throw ValidationError("Latitude must be between -90 and 90.")
+            }
+            guard (-180...180).contains(longitude) else {
+                throw ValidationError("Longitude must be between -180 and 180.")
             }
         }
-    }
-
-    struct Location: ParsableCommand {
-        static let configuration = CommandConfiguration(
-            commandName: "location",
-            abstract: "Request precise current location and address from macOS."
-        )
-
-        @Flag(name: .long, help: "Pretty-print JSON.")
-        var pretty = false
 
         mutating func run() throws {
-            let location = try PreciseLocationClient(runner: ProcessRunner()).locate()
-            print(try encodeJSON(location, pretty: pretty))
+            guard let (latitude, longitude) = parsedCoordinate else {
+                throw ValidationError(
+                    "Use latitude, longitude, for example '48.857, 2.352'."
+                )
+            }
+            let geocode = try PreciseLocationClient(runner: ProcessRunner()).reverseGeocode(
+                latitude: latitude,
+                longitude: longitude
+            )
+            let query =
+                geocode.formattedAddress
+                ?? [geocode.city, geocode.region, geocode.country].compactMap { $0 }.joined(
+                    separator: ", ")
+            guard !query.isEmpty else {
+                throw ValidationError("macOS could not resolve those coordinates to a place.")
+            }
+            let payload = try ShortcutClient(runner: ProcessRunner()).fetch(location: query)
+            let report = try PayloadParser().parse(payload)
+            try emitLegacyReport(report, format: format, pretty: pretty, noColor: noColor)
+        }
+
+        private var parsedCoordinate: (Double, Double)? {
+            let parts = coordinate.split(separator: ",", omittingEmptySubsequences: false)
+            guard
+                parts.count == 2,
+                let latitude = Double(parts[0].trimmingCharacters(in: .whitespaces)),
+                let longitude = Double(parts[1].trimmingCharacters(in: .whitespaces))
+            else { return nil }
+            return (latitude, longitude)
         }
     }
 
     struct Forecast: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Search a place through the optional Shortcuts bridge."
+            abstract: "Search an uncached city or address through the optional Shortcuts bridge."
         )
 
         @Argument(help: "A city or address. Uses Current Location when omitted.")
@@ -126,24 +247,48 @@ extension WeatherCommand {
         @Flag(name: .long, help: "Emit JSON (shorthand for --format json).")
         var json = false
 
+        @Flag(name: [.short, .long], help: "Pretty-print JSON.")
+        var pretty = false
+
         @Flag(name: .long, help: "Disable ANSI colors.")
         var noColor = false
 
         mutating func run() throws {
-            let client = ShortcutClient(runner: ProcessRunner())
-            let payload = try client.fetch(location: location)
+            let payload = try ShortcutClient(runner: ProcessRunner()).fetch(location: location)
             let report = try PayloadParser().parse(payload)
+            try emitLegacyReport(
+                report,
+                format: json ? .json : format,
+                pretty: pretty,
+                noColor: noColor
+            )
+        }
+    }
 
-            let isTerminal = isatty(STDOUT_FILENO) == 1
-            let emitsJSON = json || format == .json || (format == .auto && !isTerminal)
-            if emitsJSON {
-                print(try encodeJSON(report, pretty: false))
-            } else {
-                let hasColor =
-                    !noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
-                    && isTerminal
-                print(ReportRenderer().render(report, color: hasColor))
-            }
+    struct Location: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Request precise current location and address from macOS."
+        )
+
+        @Flag(name: [.short, .long], help: "Pretty-print JSON.")
+        var pretty = false
+
+        mutating func run() throws {
+            let location = try PreciseLocationClient(runner: ProcessRunner()).locate()
+            print(try encodeJSON(location, pretty: pretty))
+        }
+    }
+
+    struct Schema: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Print the bundled JSON Schema for schema-v2 command output."
+        )
+
+        mutating func run() throws {
+            guard
+                let resource = Bundle.module.url(forResource: "schema-v2", withExtension: "json")
+            else { throw ValidationError("The bundled JSON Schema is missing.") }
+            print(try String(contentsOf: resource, encoding: .utf8), terminator: "")
         }
     }
 
@@ -160,14 +305,13 @@ extension WeatherCommand {
             else {
                 throw ValidationError("The bundled shortcut is missing. Reinstall apple-weather.")
             }
-
             let result = try ProcessRunner().run(
                 executable: URL(fileURLWithPath: "/usr/bin/open"), arguments: [resource.path]
             )
             guard result.status == 0 else {
                 throw ValidationError("Could not open the shortcut in Shortcuts.app.")
             }
-            print("Import 'AppleWeatherCLI', then run: apple-weather doctor")
+            print("Import or replace 'AppleWeatherCLI', then run: apple-weather doctor")
         }
     }
 
@@ -177,17 +321,16 @@ extension WeatherCommand {
         )
 
         mutating func run() throws {
-            let shortcutsPath = "/usr/bin/shortcuts"
             let document = try WeatherCacheClient(runner: ProcessRunner()).loadAll()
             print("✓ Weather.app cache readable (\(document.locations.count) locations)")
-            if FileManager.default.isExecutableFile(atPath: shortcutsPath),
+            if FileManager.default.isExecutableFile(atPath: "/usr/bin/shortcuts"),
                 try ShortcutClient(runner: ProcessRunner()).isInstalled()
             {
-                print("✓ Optional AppleWeatherCLI live-search bridge installed")
+                print("✓ Optional AppleWeatherCLI search bridge installed")
             } else {
-                print("○ Optional live-search bridge not installed")
+                print("○ Optional search/coordinate bridge not installed")
             }
-            print("Ready. Run: apple-weather")
+            print("Ready. Run: apple-weather locations")
         }
     }
 }
@@ -208,6 +351,114 @@ private func loadWeather(cached: Bool) throws -> RichWeatherDocument {
     return try client.loadAll(refresh: refresh)
 }
 
+private func selectWeather(
+    in document: RichWeatherDocument,
+    query: String? = nil,
+    latitude: Double? = nil,
+    longitude: Double? = nil
+) throws -> RichLocationWeather {
+    guard (latitude == nil) == (longitude == nil) else {
+        throw ValidationError("Use --lat and --lon together.")
+    }
+
+    if let latitude, let longitude {
+        guard (-90...90).contains(latitude), (-180...180).contains(longitude) else {
+            throw ValidationError("Coordinates are outside the valid latitude/longitude range.")
+        }
+        guard
+            let match = document.locations.min(by: {
+                distanceSquared($0.location, latitude: latitude, longitude: longitude)
+                    < distanceSquared($1.location, latitude: latitude, longitude: longitude)
+            }),
+            distanceSquared(match.location, latitude: latitude, longitude: longitude) < 0.000_4
+        else {
+            throw ValidationError(
+                "No cached place is near those coordinates. Use: apple-weather at '\(latitude),\(longitude)'"
+            )
+        }
+        return match
+    }
+
+    if let query, !query.isEmpty {
+        let normalized = query.folding(
+            options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        let matches = document.locations.filter { weather in
+            if weather.locationID == query { return true }
+            return [weather.location.name, weather.location.secondaryName]
+                .compactMap { $0 }
+                .map {
+                    $0.folding(
+                        options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                }
+                .contains { $0 == normalized || $0.contains(normalized) }
+        }
+        guard !matches.isEmpty else {
+            throw ValidationError(
+                "No cached place matches '\(query)'. Run 'apple-weather locations' or use 'forecast'."
+            )
+        }
+        guard matches.count == 1 else {
+            let choices = matches.map { "\($0.location.name ?? "Unknown") [\($0.locationID)]" }
+                .joined(separator: ", ")
+            throw ValidationError("That place is ambiguous: \(choices)")
+        }
+        return matches[0]
+    }
+
+    guard
+        let current = document.locations.first(where: {
+            $0.location.isCurrentLocation == true
+        }) ?? document.locations.first
+    else { throw ValidationError("No cached weather locations were found.") }
+    return current
+}
+
+private func emitDetail(
+    _ weather: RichLocationWeather,
+    from document: RichWeatherDocument,
+    options: WeatherCommand.DetailOptions
+) throws {
+    let isTerminal = isatty(STDOUT_FILENO) == 1
+    if options.format == .text || (options.format == .auto && isTerminal) {
+        let hasColor =
+            !options.noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil
+            && isTerminal
+        print(RichCurrentRenderer().render(weather, color: hasColor))
+    } else if options.full {
+        let selected = RichWeatherDocument(
+            generatedAt: document.generatedAt,
+            refresh: document.source.refresh,
+            locations: [weather]
+        )
+        print(try encodeJSON(selected, pretty: options.cache.pretty))
+    } else {
+        let detail = document.detail(
+            for: weather,
+            hourlyCount: options.hourly,
+            dailyCount: options.daily,
+            minuteCount: options.minutes,
+            includeAlerts: options.alerts
+        )
+        print(try encodeJSON(detail, pretty: options.cache.pretty))
+    }
+}
+
+private func emitLegacyReport(
+    _ report: WeatherReport,
+    format: WeatherCommand.OutputFormat,
+    pretty: Bool,
+    noColor: Bool
+) throws {
+    let isTerminal = isatty(STDOUT_FILENO) == 1
+    if format == .json || (format == .auto && !isTerminal) {
+        print(try encodeJSON(report, pretty: pretty))
+    } else {
+        let hasColor =
+            !noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil && isTerminal
+        print(ReportRenderer().render(report, color: hasColor))
+    }
+}
+
 private func encodeJSON<Value: Encodable>(_ value: Value, pretty: Bool) throws -> String {
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
@@ -216,6 +467,52 @@ private func encodeJSON<Value: Encodable>(_ value: Value, pretty: Bool) throws -
         ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         : [.sortedKeys, .withoutEscapingSlashes]
     return String(decoding: try encoder.encode(value), as: UTF8.self)
+}
+
+private struct AnyEncodable: Encodable {
+    let value: any Encodable
+
+    init(_ value: any Encodable) { self.value = value }
+
+    func encode(to encoder: Encoder) throws {
+        try value.encode(to: encoder)
+    }
+}
+
+private func distanceSquared(
+    _ location: RichLocation,
+    latitude: Double,
+    longitude: Double
+) -> Double {
+    let latitudeDelta = location.latitude - latitude
+    let longitudeDelta = location.longitude - longitude
+    return (latitudeDelta * latitudeDelta) + (longitudeDelta * longitudeDelta)
+}
+
+private struct LocationIndexRenderer {
+    func render(_ locations: [WeatherLocationIndexEntry]) -> String {
+        let rows = locations.map { location in
+            [
+                location.id,
+                location.name ?? "Unknown",
+                location.hasCurrentConditions ? "yes" : "no",
+                String(location.alertCount),
+            ]
+        }
+        let header = ["ID", "PLACE", "CURRENT", "ALERTS"]
+        let widths = header.indices.map { column in
+            ([header[column]] + rows.map { $0[column] }).map(\.count).max() ?? 0
+        }
+        return ([header] + rows).enumerated().map { index, row in
+            row.enumerated().map { column, value in
+                column == row.indices.last
+                    ? value
+                    : value.padding(toLength: widths[column] + 2, withPad: " ", startingAt: 0)
+            }.joined()
+                + (index == 0
+                    ? "\n" + widths.map { String(repeating: "─", count: $0) + "  " }.joined() : "")
+        }.joined(separator: "\n")
+    }
 }
 
 private struct RichCurrentRenderer {

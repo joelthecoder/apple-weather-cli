@@ -12,7 +12,14 @@ struct LocationHelper {
         let outputURL = URL(fileURLWithPath: CommandLine.arguments[outputIndex + 1])
         let response: Response
         do {
-            let location = try await Locator().location()
+            let location: CLLocation
+            if let latitude = argument(named: "--latitude").flatMap(Double.init),
+                let longitude = argument(named: "--longitude").flatMap(Double.init)
+            {
+                location = CLLocation(latitude: latitude, longitude: longitude)
+            } else {
+                location = try await Locator().location()
+            }
             let placemark = try await CLGeocoder().reverseGeocodeLocation(location).first
             response = Response(
                 location: Location(location: location, placemark: placemark), error: nil)
@@ -27,6 +34,14 @@ struct LocationHelper {
         } catch {
             FileHandle.standardError.write(Data("\(error)\n".utf8))
         }
+    }
+
+    private static func argument(named name: String) -> String? {
+        guard
+            let index = CommandLine.arguments.firstIndex(of: name),
+            CommandLine.arguments.indices.contains(index + 1)
+        else { return nil }
+        return CommandLine.arguments[index + 1]
     }
 }
 

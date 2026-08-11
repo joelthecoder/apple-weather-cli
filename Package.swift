@@ -28,7 +28,10 @@ let package = Package(
                 "WeatherCore",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
-            resources: [.copy("Resources/AppleWeatherCLI.shortcut")]
+            resources: [
+                .copy("Resources/AppleWeatherCLI.shortcut"),
+                .copy("Resources/schema-v2.json"),
+            ]
         ),
         .executableTarget(
             name: "LocationHelper",

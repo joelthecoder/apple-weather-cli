@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+
+@testable import WeatherCore
+
+@Suite("Compact weather projections")
+struct WeatherProjectionTests {
+    @Test("Summary and index use stable coordinate IDs")
+    func stableLocationIDs() {
+        let weather = place(latitude: 46.123, longitude: -80.568)
+        let document = RichWeatherDocument(locations: [weather])
+
+        #expect(document.summarized().locations[0].id == "46.123,-80.568")
+        #expect(document.locationIndex().locations[0].id == "46.123,-80.568")
+    }
+
+    @Test("Detail projections include only requested collections")
+    func boundedCollections() {
+        let weather = place(latitude: 46.123, longitude: -80.568)
+        let document = RichWeatherDocument(locations: [weather])
+        let detail = document.detail(
+            for: weather,
+            hourlyCount: 3,
+            dailyCount: 2,
+            minuteCount: 5,
+            includeAlerts: false
+        )
+
+        #expect(detail.hourly.isEmpty)
+        #expect(detail.daily.isEmpty)
+        #expect(detail.nextHour.isEmpty)
+        #expect(detail.alerts.isEmpty)
+    }
+
+    private func place(latitude: Double, longitude: Double) -> RichLocationWeather {
+        RichLocationWeather(
+            location: RichLocation(
+                name: "Sunmere",
+                secondaryName: nil,
+                formattedAddress: nil,
+                countryCode: "CA",
+                timeZone: "America/Toronto",
+                latitude: latitude,
+                longitude: longitude,
+                isCurrentLocation: nil
+            ),
+            fetchedAt: nil,
+            expiresAt: nil,
+            current: nil,
+            airQuality: nil,
+            alerts: [],
+            hourly: [],
+            daily: [],
+            nextHour: [],
+            dataNotice: nil
+        )
+    }
+}
+
+private final class LocationResponseRunner: CommandRunning, @unchecked Sendable {
+    private(set) var arguments: [String] = []
+
+    func run(executable _: URL, arguments: [String]) throws -> CommandResult {
+        self.arguments = arguments
+        let outputIndex = try #require(arguments.firstIndex(of: "--output"))
+        let output = URL(fileURLWithPath: arguments[outputIndex + 1])
+        let json =
+            """
+            {"location":{"latitude":48.857,"longitude":2.352,"altitudeMeters":0,"horizontalAccuracyMeters":-1,"measuredAt":"2026-08-11T18:00:00Z","formattedAddress":"Paris, France","city":"Paris","country":"France","countryCode":"FR"}}
+            """
+        try Data(json.utf8).write(to: output)
+        return CommandResult(status: 0, standardOutput: "", standardError: "")
+    }
+}
+
+@Suite("Coordinate reverse geocoding")
+struct CoordinateGeocodingTests {
+    @Test("Passes arbitrary coordinates to the helper app")
+    func reverseGeocodeArguments() throws {
+        let runner = LocationResponseRunner()
+        let location = try PreciseLocationClient(runner: runner).reverseGeocode(
+            latitude: 48.857,
+            longitude: 2.352,
+            appURL: URL(fileURLWithPath: "/tmp/FakeLocation.app")
+        )
+
+        #expect(location.city == "Paris")
+        #expect(runner.arguments.suffix(4) == ["--latitude", "48.857", "--longitude", "2.352"])
+    }
+}

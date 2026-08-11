@@ -37,6 +37,21 @@ public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
     }
 
     public func locate(appURL: URL? = nil) throws -> PreciseLocation {
+        try request(arguments: [], appURL: appURL)
+    }
+
+    public func reverseGeocode(
+        latitude: Double,
+        longitude: Double,
+        appURL: URL? = nil
+    ) throws -> PreciseLocation {
+        try request(
+            arguments: ["--latitude", String(latitude), "--longitude", String(longitude)],
+            appURL: appURL
+        )
+    }
+
+    private func request(arguments: [String], appURL: URL?) throws -> PreciseLocation {
         let appURL = try appURL ?? installedAppURL()
         let directory = FileManager.default.temporaryDirectory.appending(
             path: "apple-weather-location-\(UUID().uuidString)", directoryHint: .isDirectory
@@ -47,7 +62,7 @@ public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
 
         let result = try runner.run(
             executable: URL(fileURLWithPath: "/usr/bin/open"),
-            arguments: ["-W", "-n", appURL.path, "--args", "--output", output.path]
+            arguments: ["-W", "-n", appURL.path, "--args", "--output", output.path] + arguments
         )
         guard result.status == 0, let data = try? Data(contentsOf: output) else {
             let detail = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
