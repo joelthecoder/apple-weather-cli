@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="Assets/weather-glass.svg" width="180" alt="apple-weather icon">
+  <img src="Assets/weather-glass.svg" width="180" alt="apple-weather-cli icon">
 </p>
 
-# apple-weather
+# apple-weather-cli
 
 Native Apple Weather data for scripts, agents, and the terminal. No API key, JWT, developer account, or third-party weather service.
 
@@ -15,7 +15,7 @@ Rain 85%  •  Wind 20 km/h  •  Humidity 74%  •  UV 4
 ⚠︎ Yellow Watch - Severe Thunderstorm
 ```
 
-The executable is deliberately named `apple-weather`. It describes the data source and avoids colliding with existing Homebrew commands named `weather`.
+The project is named `apple-weather-cli`; its executable is deliberately the shorter `apple-weather`. The command describes the data source, is pleasant to type, and avoids colliding with existing Homebrew commands named `weather`.
 
 ## What it returns
 
