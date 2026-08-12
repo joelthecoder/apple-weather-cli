@@ -1,6 +1,6 @@
 # JSON and MCP reference
 
-This is the property catalog for `apple-weather` 0.7.x. Cache-backed commands emit `schemaVersion: 4`; the optional Shortcuts search bridge emits the smaller legacy `schema: 1` result.
+This is the property catalog for `apple-weather` 0.8.x. Rich live and cache-backed commands emit `schemaVersion: 4`.
 
 The exhaustive machine contract is [schema-v4](../Sources/WeatherCLI/Resources/schema-v4.json):
 
@@ -8,13 +8,13 @@ The exhaustive machine contract is [schema-v4](../Sources/WeatherCLI/Resources/s
 apple-weather schema > schema-v4.json
 ```
 
-Schema v4 adds complete provider metadata, precipitation-by-type ranges, day parts, next-hour narratives, Weather news placements, change trends, and historical comparisons. Immutable schema-v2 and schema-v3 files remain in the repository for pinned consumers.
+Schema v4 adds complete provider metadata, precipitation-by-type ranges, day parts, next-hour narratives, Weather news placements, change trends, and historical comparisons. Immutable [schema-v2](Schemas/schema-v2.json) and [schema-v3](Schemas/schema-v3.json) files remain under `Documentation/Schemas` for pinned consumers.
 
 Dates are ISO 8601 UTC strings. Optional values are omitted when Apple does not provide them. Rich JSON is canonical SI regardless of `--units`; unit-bearing property names are the contract.
 
 Commands request live native WeatherKit data by default without opening Weather.app. Use `--cached` for an immediate offline read. `source.refresh.requestedAt` and `completedAt` provide before/after timestamps; live data reports `outcome: "updated"` and cache-only data reports `"skipped"`.
 
-`current` uses Location Services by default to avoid treating the first saved/cache row as the current place. Its exact coordinate and available reverse-geocoded address components are returned in `location.location`. The helper result is cached for five minutes; use `--fresh-location` to bypass that cache or `--no-locate` to disable the lookup.
+`current` uses Location Services by default. Its exact coordinate and available reverse-geocoded address components are returned in `location.location`. The helper result is cached for five minutes; use `--fresh-location` to bypass that cache or `--no-locate` to reuse the last saved fix without contacting Location Services.
 
 ## Command shapes
 
@@ -27,7 +27,7 @@ Commands request live native WeatherKit data by default without opening Weather.
 | `all` | `WeatherSummaryDocument` | Compare watched places |
 | `all --jsonl` | one `WeatherLocationSummary` per line | Streaming ingestion |
 | any cache command with `--full` | `RichWeatherDocument` | Complete decoded cache data |
-| `forecast` / `at` | schema-1 `WeatherReport` | Optional uncached Shortcuts lookup |
+| `forecast` / `at` | `WeatherDetailDocument` | Native uncached city/coordinate lookup |
 | `location` | `PreciseLocation` | Opt-in Core Location result |
 
 Every schema-v4 document includes:
@@ -285,20 +285,7 @@ renderingMode: "multicolor"       emoji: string
 
 Native Apple clients can render the SF Symbol. Terminals, browsers, chat, and non-Apple clients can render the emoji.
 
-## Schema-1 search result
-
-The optional Shortcuts-backed `forecast` and `at` commands return localized display strings:
-
-```text
-schema: 1                          source: "Apple Weather"
-location: string                  condition: string
-temperature: string               feelsLike: string?
-high: string?                     low: string?
-humidity: string?                 precipitationChance: string?
-windSpeed: string?                uvIndex: string?
-```
-
-`PreciseLocation` contains numeric `latitude`, `longitude`, `altitudeMeters`, `horizontalAccuracyMeters`, and `measuredAt`; optional `formattedAddress`, `street`, `city`, `region`, `postalCode`, `country`, and `countryCode`.
+`PreciseLocation` contains numeric `latitude`, `longitude`, `altitudeMeters`, `horizontalAccuracyMeters`, and `measuredAt`; optional `formattedAddress`, `street`, `city`, `region`, `postalCode`, `country`, `countryCode`, and `timeZone`.
 
 ## Guidance for LLM/MCP integrations
 

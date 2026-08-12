@@ -13,6 +13,37 @@ public struct PreciseLocation: Codable, Sendable {
     public let postalCode: String?
     public let country: String?
     public let countryCode: String?
+    public let timeZone: String?
+
+    public init(
+        latitude: Double,
+        longitude: Double,
+        altitudeMeters: Double,
+        horizontalAccuracyMeters: Double,
+        measuredAt: Date,
+        formattedAddress: String?,
+        street: String?,
+        city: String?,
+        region: String?,
+        postalCode: String?,
+        country: String?,
+        countryCode: String?,
+        timeZone: String? = nil
+    ) {
+        self.latitude = latitude
+        self.longitude = longitude
+        self.altitudeMeters = altitudeMeters
+        self.horizontalAccuracyMeters = horizontalAccuracyMeters
+        self.measuredAt = measuredAt
+        self.formattedAddress = formattedAddress
+        self.street = street
+        self.city = city
+        self.region = region
+        self.postalCode = postalCode
+        self.country = country
+        self.countryCode = countryCode
+        self.timeZone = timeZone
+    }
 }
 
 public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
@@ -59,6 +90,22 @@ public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
             arguments: ["--latitude", String(latitude), "--longitude", String(longitude)],
             appURL: appURL
         )
+    }
+
+    public func geocode(_ place: String, appURL: URL? = nil) throws -> PreciseLocation {
+        guard !place.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw LocationError.helperFailed("A city or address is required.")
+        }
+        return try request(arguments: ["--place", place], appURL: appURL)
+    }
+
+    public func lastKnownLocation() throws -> PreciseLocation {
+        guard let cached = cachedLocation(maxAge: .infinity) else {
+            throw LocationError.helperFailed(
+                "No saved current location is available. Run 'apple-weather current' once first."
+            )
+        }
+        return cached
     }
 
     private func request(arguments: [String], appURL: URL?) throws -> PreciseLocation {

@@ -10,11 +10,16 @@ public struct RichWeatherDocument: Codable, Sendable {
         generatedAt: Date = .now,
         refresh: RichWeatherRefresh? = nil,
         transport: String = "Weather.app local cache",
+        isPrivateImplementation: Bool = true,
         locations: [RichLocationWeather]
     ) {
         schemaVersion = 4
         self.generatedAt = generatedAt
-        source = RichWeatherSource(refresh: refresh, transport: transport)
+        source = RichWeatherSource(
+            refresh: refresh,
+            transport: transport,
+            isPrivateImplementation: isPrivateImplementation
+        )
         self.locations = locations
     }
 
@@ -39,11 +44,12 @@ public struct RichWeatherSource: Codable, Sendable {
 
     public init(
         refresh: RichWeatherRefresh? = nil,
-        transport: String = "Weather.app local cache"
+        transport: String = "Weather.app local cache",
+        isPrivateImplementation: Bool = true
     ) {
         name = "Apple Weather"
         self.transport = transport
-        isPrivateImplementation = true
+        self.isPrivateImplementation = isPrivateImplementation
         self.refresh = refresh
     }
 }

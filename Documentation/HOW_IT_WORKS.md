@@ -6,9 +6,13 @@
 
 ```mermaid
 flowchart LR
-    CLI[apple-weather CLI] -->|coordinates| HOST[Apple-signed xcrun swift host]
-    HOST -->|WeatherService| DAEMON[WeatherKit / weatherd]
-    DAEMON --> LIVE[Codable live payload]
+    CURRENT[Current Location] --> GEO[Core Location / native geocoding]
+    CITY[City or Address] --> GEO
+    COORD[Coordinate] --> GEO
+    GEO -->|coordinates| CLI[apple-weather CLI]
+    CLI --> HOST[Apple-signed xcrun swift host]
+    HOST -->|WeatherService| SERVICE[Public WeatherKit]
+    SERVICE --> LIVE[Codable live payload]
     LIVE --> NORMALIZE[LiveWeatherClient normalizer]
 
     APP[Weather.app prior local data] --> CACHE[CFURL cache]
@@ -23,8 +27,6 @@ flowchart LR
     MODEL --> PROJECTION[summary / detail / full projections]
     PROJECTION --> JSON[JSON, JSONL, or terminal text]
 
-    CORELOC[Core Location helper] -->|opt-in current address| MODEL
-    SHORTCUT[Optional Shortcuts bridge] -->|uncached address/coordinate summary| JSON
 ```
 
 ## 1. Finding weather responses
@@ -116,7 +118,7 @@ Why the signed host? A plain ad-hoc CLI reaches `com.apple.weatherkit.authservic
 
 ## 4. Location and uncached places
 
-The cache contains rounded forecast coordinates but does not reliably identify which row is current. `current` therefore asks Core Location for a coordinate by default, uses it to select the nearest cached identity and perform the live request, and emits the reverse-geocoded address as structured fields:
+`current` asks Core Location for a coordinate by default and emits the reverse-geocoded address as structured fields. Live current weather no longer requires a matching Weather.app cache row:
 
 ```bash
 apple-weather location
@@ -127,7 +129,7 @@ apple-weather all --include-precise-location
 
 Those commands launch the `apple-weather-cli` helper app so macOS can present a recognizable Core Location permission identity. `make install` uses an available Apple Development identity and registers the bundle with Launch Services, giving rebuilds a stable designated requirement; it falls back to ad-hoc signing when no identity exists. The helper accepts a recent, accurate fix already maintained by Core Location instead of needlessly waiting for another scan. The coordinate and reverse-geocoded address are then cached for five minutes to avoid relaunching the helper on repeated calls. `--fresh-location` bypasses that disk cache, while `--no-locate` skips Location Services.
 
-The live service itself accepts coordinates, but the current `at` and `forecast` compatibility commands still use the optional Shortcuts bridge and return the smaller schema-1 search result. Cache-backed `current`, `show`, and `all` use the signed-host WeatherKit path and return schema v4.
+`forecast` uses native forward geocoding for a city or address. `at` uses the supplied coordinate and native reverse geocoding. Both feed the resolved coordinate directly into the same WeatherKit/schema-v4 path as `current`, without requesting current-location permission.
 
 ## 5. Output projections
 

@@ -24,6 +24,25 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
         self.runner = runner
     }
 
+    public func fetch(location: RichLocation) throws -> RichLocationWeather {
+        let seed = RichLocationWeather(
+            location: location,
+            fetchedAt: nil,
+            expiresAt: nil,
+            current: nil,
+            airQuality: nil,
+            alerts: [],
+            hourly: [],
+            daily: [],
+            nextHour: nil,
+            dataNotice: nil
+        )
+        guard let result = try refresh([seed]).first else {
+            throw LiveError.incompleteResponse
+        }
+        return result
+    }
+
     public func refresh(
         _ cached: [RichLocationWeather],
         at coordinates: [(latitude: Double, longitude: Double)]? = nil

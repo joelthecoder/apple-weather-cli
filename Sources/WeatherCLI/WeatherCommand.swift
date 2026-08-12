@@ -28,10 +28,10 @@ struct WeatherCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "apple-weather",
         abstract: "Apple Weather in your terminal—no API key required.",
-        version: "0.7.3",
+        version: "0.8.0",
         subcommands: [
             Current.self, Locations.self, Show.self, All.self, At.self, Forecast.self,
-            Location.self, Schema.self, Setup.self, Doctor.self,
+            Location.self, Schema.self, Doctor.self,
         ],
         defaultSubcommand: Current.self
     )
@@ -135,24 +135,26 @@ extension WeatherCommand {
         var freshLocation = false
 
         mutating func run() throws {
-            var document = try loadCachedWeather(options.cache)
-            var requestCoordinates: [(latitude: Double, longitude: Double)]?
+            if options.cache.cached {
+                var document = try loadCachedWeather(options.cache)
+                if locate {
+                    let precise = try PreciseLocationClient(runner: ProcessRunner()).locate(
+                        maxAge: freshLocation ? 0 : 300)
+                    document = document.includingPreciseLocation(precise)
+                }
+                let selected = try selectWeather(in: document)
+                try emitDetail(selected, from: document, options: options)
+                return
+            }
+
+            let locationClient = PreciseLocationClient(runner: ProcessRunner())
+            let precise: PreciseLocation
             if locate {
-                let precise = try PreciseLocationClient(runner: ProcessRunner()).locate(
-                    maxAge: freshLocation ? 0 : 300)
-                document = document.includingPreciseLocation(precise)
-                requestCoordinates = [(precise.latitude, precise.longitude)]
+                precise = try locationClient.locate(maxAge: freshLocation ? 0 : 300)
+            } else {
+                precise = try locationClient.lastKnownLocation()
             }
-            let selected = try selectWeather(in: document)
-            document = try refreshing(
-                [selected],
-                from: document,
-                options: options.cache,
-                at: requestCoordinates
-            )
-            guard let weather = document.locations.first else {
-                throw ValidationError("No weather location was selected.")
-            }
+            let (document, weather) = try liveWeather(at: precise, isCurrentLocation: true)
             try emitDetail(weather, from: document, options: options)
         }
     }
@@ -252,7 +254,7 @@ extension WeatherCommand {
 
     struct At: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Fetch an uncached coordinate through the optional Shortcuts bridge."
+            abstract: "Fetch an uncached coordinate through native geocoding and WeatherKit."
         )
 
         @Argument(
@@ -293,16 +295,14 @@ extension WeatherCommand {
                 latitude: latitude,
                 longitude: longitude
             )
-            let query =
-                geocode.formattedAddress
-                ?? [geocode.city, geocode.region, geocode.country].compactMap { $0 }.joined(
-                    separator: ", ")
-            guard !query.isEmpty else {
-                throw ValidationError("macOS could not resolve those coordinates to a place.")
-            }
-            let payload = try ShortcutClient(runner: ProcessRunner()).fetch(location: query)
-            let report = try PayloadParser().parse(payload)
-            try emitLegacyReport(report, format: format, pretty: pretty, noColor: noColor)
+            let (document, weather) = try liveWeather(at: geocode, isCurrentLocation: false)
+            try emitLiveDetail(
+                weather,
+                from: document,
+                format: format,
+                pretty: pretty,
+                noColor: noColor
+            )
         }
 
         private var parsedCoordinate: (Double, Double)? {
@@ -318,7 +318,7 @@ extension WeatherCommand {
 
     struct Forecast: ParsableCommand {
         static let configuration = CommandConfiguration(
-            abstract: "Search an uncached city or address through the optional Shortcuts bridge."
+            abstract: "Fetch an uncached city or address through native geocoding and WeatherKit."
         )
 
         @Argument(help: "A city or address. Uses Current Location when omitted.")
@@ -337,13 +337,24 @@ extension WeatherCommand {
         var noColor = false
 
         mutating func run() throws {
-            let payload = try ShortcutClient(runner: ProcessRunner()).fetch(location: location)
-            let report = try PayloadParser().parse(payload)
-            try emitLegacyReport(
-                report,
+            let locationClient = PreciseLocationClient(runner: ProcessRunner())
+            let resolved =
+                try location.map { try locationClient.geocode($0) }
+                ?? locationClient.locate()
+            let (document, weather) = try liveWeather(
+                at: resolved,
+                isCurrentLocation: location == nil
+            )
+            try emitLiveDetail(
+                weather,
+                from: document,
                 format: json ? .json : format,
                 pretty: pretty,
-                noColor: noColor
+                noColor: noColor,
+                hourly: 24,
+                daily: 10,
+                minutes: 12,
+                alerts: true
             )
         }
     }
@@ -375,48 +386,27 @@ extension WeatherCommand {
         }
     }
 
-    struct Setup: ParsableCommand {
-        static let configuration = CommandConfiguration(
-            abstract: "Open the optional Apple Weather search shortcut for import."
-        )
-
-        mutating func run() throws {
-            guard
-                let resource = Bundle.module.url(
-                    forResource: "apple-weather-cli", withExtension: "shortcut"
-                )
-            else {
-                throw ValidationError("The bundled shortcut is missing. Reinstall apple-weather.")
-            }
-            let result = try ProcessRunner().run(
-                executable: URL(fileURLWithPath: "/usr/bin/open"), arguments: [resource.path]
-            )
-            guard result.status == 0 else {
-                throw ValidationError("Could not open the shortcut in Shortcuts.app.")
-            }
-            print("Import 'apple-weather-cli', then run: apple-weather doctor")
-        }
-    }
-
     struct Doctor: ParsableCommand {
         static let configuration = CommandConfiguration(
             abstract: "Check the native Apple Weather bridge."
         )
 
         mutating func run() throws {
-            let document = try WeatherCacheClient().loadAll()
-            print("✓ Weather.app cache readable (\(document.locations.count) locations)")
-            _ = try WeatherLiveClient(runner: ProcessRunner()).refresh(
-                Array(document.locations.prefix(1)))
-            print("✓ Live Apple Weather service reachable")
-            if FileManager.default.isExecutableFile(atPath: "/usr/bin/shortcuts"),
-                try ShortcutClient(runner: ProcessRunner()).isInstalled()
-            {
-                print("✓ Optional apple-weather-cli search bridge installed")
+            let location = try PreciseLocationClient(runner: ProcessRunner()).reverseGeocode(
+                latitude: 39.7392,
+                longitude: -104.9903
+            )
+            print("✓ Native macOS geocoding available")
+            _ = try WeatherLiveClient(runner: ProcessRunner()).fetch(
+                location: richLocation(from: location, isCurrentLocation: false)
+            )
+            print("✓ Public WeatherKit live service reachable")
+            if let cached = try? WeatherCacheClient().loadAll() {
+                print("✓ Optional Weather.app cache readable (\(cached.locations.count) locations)")
             } else {
-                print("○ Optional search/coordinate bridge not installed")
+                print("○ Optional Weather.app cache unavailable; live commands are unaffected")
             }
-            print("Ready. Run: apple-weather locations")
+            print("Ready. Run: apple-weather current")
         }
     }
 }
@@ -448,8 +438,46 @@ private func refreshing(
     let live = try WeatherLiveClient(runner: ProcessRunner()).refresh(locations, at: coordinates)
     return RichWeatherDocument(
         refresh: RichWeatherRefresh(requestedAt: now, outcome: .updated),
-        transport: "WeatherKit live service + Weather.app local cache",
+        transport: "Public WeatherKit live service + optional Weather.app cache enrichment",
         locations: live
+    )
+}
+
+private func liveWeather(
+    at precise: PreciseLocation,
+    isCurrentLocation: Bool
+) throws -> (RichWeatherDocument, RichLocationWeather) {
+    let requestedAt = Date.now
+    let weather = try WeatherLiveClient(runner: ProcessRunner()).fetch(
+        location: richLocation(from: precise, isCurrentLocation: isCurrentLocation)
+    )
+    let document = RichWeatherDocument(
+        refresh: RichWeatherRefresh(requestedAt: requestedAt, outcome: .updated),
+        transport: "Public WeatherKit live service",
+        isPrivateImplementation: false,
+        locations: [weather]
+    )
+    return (document, weather)
+}
+
+private func richLocation(
+    from precise: PreciseLocation,
+    isCurrentLocation: Bool
+) -> RichLocation {
+    RichLocation(
+        name: precise.city ?? precise.formattedAddress,
+        secondaryName: precise.region,
+        formattedAddress: precise.formattedAddress,
+        street: precise.street,
+        city: precise.city,
+        region: precise.region,
+        postalCode: precise.postalCode,
+        country: precise.country,
+        countryCode: precise.countryCode,
+        timeZone: precise.timeZone,
+        latitude: precise.latitude,
+        longitude: precise.longitude,
+        isCurrentLocation: isCurrentLocation
     )
 }
 
@@ -539,6 +567,8 @@ private func emitDetail(
         let selected = RichWeatherDocument(
             generatedAt: document.generatedAt,
             refresh: document.source.refresh,
+            transport: document.source.transport,
+            isPrivateImplementation: document.source.isPrivateImplementation,
             locations: [weather]
         )
         print(try encodeJSON(selected, pretty: options.cache.pretty))
@@ -568,19 +598,31 @@ private func emitDetail(
     }
 }
 
-private func emitLegacyReport(
-    _ report: WeatherReport,
+private func emitLiveDetail(
+    _ weather: RichLocationWeather,
+    from document: RichWeatherDocument,
     format: WeatherCommand.OutputFormat,
     pretty: Bool,
-    noColor: Bool
+    noColor: Bool,
+    hourly: Int = 0,
+    daily: Int = 0,
+    minutes: Int = 0,
+    alerts: Bool = false
 ) throws {
     let isTerminal = isatty(STDOUT_FILENO) == 1
-    if format == .json || (format == .auto && !isTerminal) {
-        print(try encodeJSON(report, pretty: pretty))
-    } else {
+    if format == .text || (format == .auto && isTerminal) {
         let hasColor =
             !noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil && isTerminal
-        print(ReportRenderer().render(report, color: hasColor))
+        print(RichCurrentRenderer().render(weather, color: hasColor))
+    } else {
+        let detail = document.detail(
+            for: weather,
+            hourlyCount: hourly,
+            dailyCount: daily,
+            minuteCount: minutes,
+            includeAlerts: alerts
+        )
+        print(try encodeJSON(detail, pretty: pretty))
     }
 }
 

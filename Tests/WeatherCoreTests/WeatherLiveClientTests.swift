@@ -56,6 +56,22 @@ struct WeatherLiveClientTests {
         #expect(!runner.arguments.contains("weather://"))
     }
 
+    @Test("Fetches a new location without a Weather.app cache record")
+    func uncachedLocationArguments() {
+        let runner = LiveRecordingRunner(
+            result: CommandResult(
+                status: 1,
+                standardOutput: "",
+                standardError: "authorization unavailable"
+            )
+        )
+
+        #expect(throws: WeatherLiveClient<LiveRecordingRunner>.LiveError.self) {
+            _ = try WeatherLiveClient(runner: runner).fetch(location: place.location)
+        }
+        #expect(runner.arguments.suffix(2) == ["46.123", "-80.568"])
+    }
+
     @Test("Process runner drains large standard output without blocking")
     func largeOutput() throws {
         let result = try ProcessRunner().run(

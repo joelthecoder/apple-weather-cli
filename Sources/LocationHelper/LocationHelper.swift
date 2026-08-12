@@ -13,18 +13,23 @@ struct LocationHelper {
         let response: Response
         do {
             let location: CLLocation
-            if let latitude = argument(named: "--latitude").flatMap(Double.init),
+            let placemark: CLPlacemark?
+            if let place = argument(named: "--place") {
+                guard let resolved = try await CLGeocoder().geocodeAddressString(place).first,
+                    let resolvedLocation = resolved.location
+                else { throw GeocodeError.notFound(place) }
+                location = resolvedLocation
+                placemark = resolved
+            } else if let latitude = argument(named: "--latitude").flatMap(Double.init),
                 let longitude = argument(named: "--longitude").flatMap(Double.init)
             {
                 location = CLLocation(latitude: latitude, longitude: longitude)
+                placemark = try await CLGeocoder().reverseGeocodeLocation(location).first
             } else {
                 location = try await Locator().location()
-            }
-            let placemark: CLPlacemark?
-            if CommandLine.arguments.contains("--no-geocode") {
-                placemark = nil
-            } else {
-                placemark = try await CLGeocoder().reverseGeocodeLocation(location).first
+                placemark =
+                    CommandLine.arguments.contains("--no-geocode")
+                    ? nil : try await CLGeocoder().reverseGeocodeLocation(location).first
             }
             response = Response(
                 location: Location(location: location, placemark: placemark), error: nil)
@@ -47,6 +52,16 @@ struct LocationHelper {
             CommandLine.arguments.indices.contains(index + 1)
         else { return nil }
         return CommandLine.arguments[index + 1]
+    }
+}
+
+private enum GeocodeError: Error, LocalizedError {
+    case notFound(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notFound(let place): "macOS could not resolve '\(place)' to a location."
+        }
     }
 }
 
@@ -144,6 +159,7 @@ private struct Location: Codable {
     let postalCode: String?
     let country: String?
     let countryCode: String?
+    let timeZone: String?
 
     init(location: CLLocation, placemark: CLPlacemark?) {
         latitude = location.coordinate.latitude
@@ -159,6 +175,7 @@ private struct Location: Codable {
         postalCode = placemark?.postalCode
         country = placemark?.country
         countryCode = placemark?.isoCountryCode
+        timeZone = placemark?.timeZone?.identifier
         formattedAddress =
             [street, city, region, postalCode, country]
             .compactMap { $0 }.joined(separator: ", ").nilIfEmpty

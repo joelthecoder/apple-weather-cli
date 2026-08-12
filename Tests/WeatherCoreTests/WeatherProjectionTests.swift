@@ -133,4 +133,16 @@ struct CoordinateGeocodingTests {
         #expect(location.city == "Paris")
         #expect(runner.arguments.suffix(4) == ["--latitude", "48.857", "--longitude", "2.352"])
     }
+
+    @Test("Passes a city directly to native geocoding")
+    func forwardGeocodeArguments() throws {
+        let runner = LocationResponseRunner()
+        let location = try PreciseLocationClient(runner: runner).geocode(
+            "Paris, France",
+            appURL: URL(fileURLWithPath: "/tmp/FakeLocation.app")
+        )
+
+        #expect(location.city == "Paris")
+        #expect(runner.arguments.suffix(2) == ["--place", "Paris, France"])
+    }
 }

@@ -1,5 +1,4 @@
 SWIFT := mise exec -- swift
-CHERRI ?= cherri
 INSTALL_DIR ?= $(HOME)/.local/bin
 BIN := .build/release/apple-weather
 LOCATION_BIN := .build/release/apple-weather-location
@@ -14,7 +13,7 @@ LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/Launc
 AUTOMATOR_DIR ?= $(HOME)/Library/Services
 .DEFAULT_GOAL := help
 
-.PHONY: all build check format help icons install install-automator lint resolve shortcut test uninstall
+.PHONY: all build check format help icons install install-automator lint resolve test uninstall
 
 help: ## Show available make targets
 	@sh ./scripts/make-help.sh $(MAKEFILE_LIST)
@@ -30,11 +29,6 @@ build: ## Build an optimized apple-weather binary
 icons: ## Build the legacy macOS ICNS from the 1024px SVG (requires librsvg)
 	sh ./scripts/build-icons.sh
 
-shortcut: ## Rebuild and sign the bridge (requires Cherri)
-	$(CHERRI) Shortcuts/apple-weather-cli.cherri --share=anyone --derive-uuids
-	install -m 644 "Shortcuts/apple-weather-cli.shortcut" "Sources/WeatherCLI/Resources/apple-weather-cli.shortcut"
-	rm -f "Shortcuts/apple-weather-cli.plist" "Shortcuts/apple-weather-cli_processed.cherri" "Shortcuts/apple-weather-cli.shortcut"
-
 check: lint test ## Run every repository check
 
 format: ## Format Swift source files
@@ -49,6 +43,8 @@ test: ## Run the parallel Swift Testing suite
 install: build ## Install the CLI, resources, icon, and location helper
 	install -d "$(INSTALL_DIR)"
 	install -m 755 "$(BIN)" "$(INSTALL_DIR)/apple-weather"
+	@if [ -d "$(INSTALLED_RESOURCE_BUNDLE)" ]; then rm -R "$(INSTALLED_RESOURCE_BUNDLE)"; fi
+	@if [ -d "$(INSTALLED_CORE_RESOURCE_BUNDLE)" ]; then rm -R "$(INSTALLED_CORE_RESOURCE_BUNDLE)"; fi
 	/usr/bin/ditto "$(RESOURCE_BUNDLE)" "$(INSTALLED_RESOURCE_BUNDLE)"
 	/usr/bin/ditto "$(CORE_RESOURCE_BUNDLE)" "$(INSTALLED_CORE_RESOURCE_BUNDLE)"
 	install -d "$(LOCATION_APP)/Contents/MacOS"
