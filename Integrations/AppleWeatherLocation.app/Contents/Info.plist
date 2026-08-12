@@ -7,7 +7,7 @@
     <key>CFBundleExecutable</key>
     <string>apple-weather-location</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.joel.apple-weather.location</string>
+    <string>com.joelthecoder.weathercli.location</string>
     <key>CFBundleIconFile</key>
     <string>apple-weather.icns</string>
     <key>CFBundleInfoDictionaryVersion</key>

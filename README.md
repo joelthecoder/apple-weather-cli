@@ -182,7 +182,7 @@ WeatherKit supplies current conditions, hourly and daily forecasts, next-hour pr
 
 ### Current-location permission
 
-The first `apple-weather current` call may show the normal macOS Location Services prompt for the helper named **apple-weather-cli**. `make install` signs that helper with an available Apple Development identity and keeps the stable bundle identifier `dev.joel.apple-weather.location`, allowing macOS to remember the decision across rebuilds signed with the same identity.
+The first `apple-weather current` call may show the normal macOS Location Services prompt for the helper named **apple-weather-cli**. `make install` signs that helper with an available Apple Development identity and keeps the stable bundle identifier `com.joelthecoder.weathercli.location`, allowing macOS to remember the decision across rebuilds signed with the same identity. Upgrading from the former `dev.joel.apple-weather.location` identity requires one new permission decision; the last saved location is migrated automatically.
 
 After permission is granted:
 

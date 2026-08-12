@@ -62,9 +62,19 @@ public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
     }
 
     private let runner: Runner
+    private let cacheURL: URL
+    private let legacyCacheURL: URL
 
     public init(runner: Runner) {
         self.runner = runner
+        cacheURL = Self.defaultCacheURL
+        legacyCacheURL = Self.defaultLegacyCacheURL
+    }
+
+    init(runner: Runner, cacheURL: URL, legacyCacheURL: URL) {
+        self.runner = runner
+        self.cacheURL = cacheURL
+        self.legacyCacheURL = legacyCacheURL
     }
 
     public func locate(
@@ -161,29 +171,41 @@ public struct PreciseLocationClient<Runner: CommandRunning>: Sendable {
     }
 
     private func cachedLocation(maxAge: TimeInterval) -> PreciseLocation? {
-        guard
-            let data = try? Data(contentsOf: Self.cacheURL),
-            let value = try? Self.decoder.decode(CachedLocation.self, from: data),
-            Date.now.timeIntervalSince(value.cachedAt) >= 0,
-            Date.now.timeIntervalSince(value.cachedAt) <= maxAge
-        else { return nil }
-        return value.location
+        for url in [cacheURL, legacyCacheURL] {
+            guard
+                let data = try? Data(contentsOf: url),
+                let value = try? Self.decoder.decode(CachedLocation.self, from: data),
+                Date.now.timeIntervalSince(value.cachedAt) >= 0,
+                Date.now.timeIntervalSince(value.cachedAt) <= maxAge
+            else { continue }
+            if url == legacyCacheURL { cache(value) }
+            return value.location
+        }
+        return nil
     }
 
     private func cache(_ location: PreciseLocation) {
-        let directory = Self.cacheURL.deletingLastPathComponent()
+        cache(CachedLocation(cachedAt: .now, location: location))
+    }
+
+    private func cache(_ value: CachedLocation) {
+        let directory = cacheURL.deletingLastPathComponent()
         guard
             (try? FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true)) != nil,
-            let data = try? Self.encoder.encode(
-                CachedLocation(cachedAt: .now, location: location))
+            let data = try? Self.encoder.encode(value)
         else { return }
-        guard (try? data.write(to: Self.cacheURL, options: .atomic)) != nil else { return }
+        guard (try? data.write(to: cacheURL, options: .atomic)) != nil else { return }
         try? FileManager.default.setAttributes(
-            [.posixPermissions: 0o600], ofItemAtPath: Self.cacheURL.path)
+            [.posixPermissions: 0o600], ofItemAtPath: cacheURL.path)
     }
 
-    private static var cacheURL: URL {
+    private static var defaultCacheURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: "com.joelthecoder.weathercli/location.json")
+    }
+
+    private static var defaultLegacyCacheURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appending(path: "dev.joel.apple-weather/location.json")
     }

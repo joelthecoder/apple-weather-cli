@@ -115,6 +115,44 @@ private final class LocationResponseRunner: CommandRunning, @unchecked Sendable 
 
 @Suite("Coordinate reverse geocoding")
 struct CoordinateGeocodingTests {
+    @Test("Migrates the former saved-location namespace without changing its timestamp")
+    func savedLocationMigration() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "weather-location-migration-\(UUID().uuidString)",
+            directoryHint: .isDirectory
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let oldCache = directory.appending(path: "old/location.json")
+        let newCache = directory.appending(path: "new/location.json")
+        try FileManager.default.createDirectory(
+            at: oldCache.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let original =
+            """
+            {"cachedAt":"2026-08-12T12:00:00Z","location":{"latitude":46.123,"longitude":-80.568,"altitudeMeters":0,"horizontalAccuracyMeters":10,"measuredAt":"2026-08-12T12:00:00Z"}}
+            """
+        try Data(original.utf8).write(to: oldCache)
+
+        let location = try PreciseLocationClient(
+            runner: LocationResponseRunner(),
+            cacheURL: newCache,
+            legacyCacheURL: oldCache
+        ).lastKnownLocation()
+
+        #expect(location.latitude == 46.123)
+        let migrated = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: newCache)) as? [String: Any]
+        )
+        #expect(migrated["cachedAt"] as? String == "2026-08-12T12:00:00Z")
+        let permissions =
+            try FileManager.default.attributesOfItem(atPath: newCache.path)[
+                .posixPermissions
+            ] as? NSNumber
+        #expect(permissions?.intValue == 0o600)
+    }
+
     @Test("Current-place selection can skip reverse geocoding")
     func locationOnlyArguments() throws {
         let runner = LocationResponseRunner()
