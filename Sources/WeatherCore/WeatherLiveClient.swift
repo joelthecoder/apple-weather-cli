@@ -1,5 +1,27 @@
 import Foundation
 
+public struct WeatherLiveResult: Sendable {
+    public let attribution: RichWeatherAttribution
+    public let locations: [RichLocationWeather]
+}
+
+enum WeatherKitPollutantNormalizer {
+    static func primaryName(_ name: String?) -> String {
+        name ?? "notAvailable"
+    }
+
+    static func normalize(amount: Double, displayUnit: String) -> (Double, CodedValue) {
+        switch displayUnit {
+        case "ppb":
+            (amount / 1_000, CodedValue(code: 0, name: "partsPerBillion"))
+        case "microgramsPerM3":
+            (amount * 1_000, CodedValue(code: 1, name: "microgramsPerCubicMeter"))
+        default:
+            (amount, CodedValue(code: -1, name: displayUnit))
+        }
+    }
+}
+
 public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
     public enum LiveError: Error, LocalizedError {
         case helperMissing
@@ -25,6 +47,13 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
     }
 
     public func fetch(location: RichLocation) throws -> RichLocationWeather {
+        guard let result = try fetchResult(location: location).locations.first else {
+            throw LiveError.incompleteResponse
+        }
+        return result
+    }
+
+    public func fetchResult(location: RichLocation) throws -> WeatherLiveResult {
         let seed = RichLocationWeather(
             location: location,
             fetchedAt: nil,
@@ -37,7 +66,8 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
             nextHour: nil,
             dataNotice: nil
         )
-        guard let result = try refresh([seed]).first else {
+        let result = try refreshResult([seed])
+        guard result.locations.count == 1 else {
             throw LiveError.incompleteResponse
         }
         return result
@@ -47,7 +77,16 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
         _ cached: [RichLocationWeather],
         at coordinates: [(latitude: Double, longitude: Double)]? = nil
     ) throws -> [RichLocationWeather] {
-        guard !cached.isEmpty else { return [] }
+        try refreshResult(cached, at: coordinates).locations
+    }
+
+    public func refreshResult(
+        _ cached: [RichLocationWeather],
+        at coordinates: [(latitude: Double, longitude: Double)]? = nil
+    ) throws -> WeatherLiveResult {
+        guard !cached.isEmpty else {
+            return WeatherLiveResult(attribution: .appleWeather, locations: [])
+        }
         guard let helper = Bundle.module.url(forResource: "live-weather", withExtension: "swift")
         else { throw LiveError.helperMissing }
 
@@ -72,10 +111,13 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let envelopes = try decoder.decode(
-            [WKEnvelope].self, from: Data(result.standardOutput.utf8))
-        guard envelopes.count == cached.count else { throw LiveError.incompleteResponse }
-        return zip(envelopes, cached).map { live($0, fallback: $1) }
+        let response = try decoder.decode(
+            WKResponse.self, from: Data(result.standardOutput.utf8))
+        guard response.locations.count == cached.count else { throw LiveError.incompleteResponse }
+        return WeatherLiveResult(
+            attribution: response.attribution,
+            locations: zip(response.locations, cached).map { live($0, fallback: $1) }
+        )
     }
 
     private func live(_ envelope: WKEnvelope, fallback: RichLocationWeather) -> RichLocationWeather
@@ -124,8 +166,9 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
                 },
                 locationInfo: fallback.datasetMetadata.locationInfo
             ),
+            availability: availability(weather.availability),
             current: current(weather.currentWeather),
-            airQuality: weather.airQuality.map { airQuality($0, fallback: fallback.airQuality) },
+            airQuality: weather.airQuality.map(airQuality),
             alertDetailsURL: weather.weatherAlerts?.first?.detailsURL ?? fallback.alertDetailsURL,
             alerts: weather.weatherAlerts?.map(alert) ?? [],
             hourly: weather.hourlyForecast.forecast.map(hour),
@@ -138,6 +181,18 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
             historicalComparisons: envelope.historicalComparisons?.comparisons.map(history) ?? [],
             dataNotice: fallback.dataNotice
         )
+    }
+
+    private func availability(_ value: WKAvailability) -> RichWeatherAvailability {
+        RichWeatherAvailability(
+            airQuality: availability(value.airQualityAvailability),
+            alerts: availability(value.alertAvailability),
+            nextHour: availability(value.minuteAvailability)
+        )
+    }
+
+    private func availability(_ value: String) -> RichAvailabilityStatus {
+        RichAvailabilityStatus(rawValue: value) ?? .unknown
     }
 
     private func current(_ value: WKCurrent) -> RichCurrentConditions {
@@ -358,18 +413,63 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
         )
     }
 
-    private func airQuality(_ value: WKAirQuality, fallback: RichAirQuality?) -> RichAirQuality {
-        RichAirQuality(
+    private func airQuality(_ value: WKAirQuality) -> RichAirQuality {
+        let currentCategory = airQualityCategory(value.currentScaleCategory)
+        let scaleRange = value.scale.range ?? []
+        let attribution = value.metadata.attribution?.storage
+        return RichAirQuality(
             index: value.index,
             scale: value.scale.shortDisplayName ?? value.scale.displayName ?? value.scaleIdentifier,
             categoryIndex: value.currentScaleCategory.number,
             isSignificant: value.isSignificant,
-            primaryPollutant: pollutant(value.primaryPollutant.kind.name),
+            primaryPollutant: pollutant(
+                WeatherKitPollutantNormalizer.primaryName(value.primaryPollutant?.kind.name)
+            ),
             previousDayComparison: coded(
                 value.previousDayComparison.name,
                 names: ["unknown", "muchWorse", "worse", "same", "better", "muchBetter"]
             ),
-            pollutants: fallback?.pollutants ?? []
+            pollutants: value.pollutants.values.map(livePollutant).sorted {
+                $0.pollutant.name < $1.pollutant.name
+            },
+            scaleDetails: RichAirQualityScale(
+                identifier: value.scale.identifier ?? value.scaleIdentifier,
+                name: value.scale.longDisplayName ?? value.scale.displayName,
+                shortName: value.scale.shortDisplayName,
+                minimumIndex: scaleRange.first,
+                maximumIndex: scaleRange.last,
+                isNumerical: value.scale.isNumerical,
+                categories: value.scale.categories.map(airQualityCategory)
+            ),
+            category: currentCategory,
+            providerName: value.providerAttribution?.name ?? attribution?.serviceName,
+            learnMoreURL: value.learnMoreURL ?? attribution?.sourceURL,
+            measuredAt: value.measurementDate ?? value.metadata.date,
+            expiresAt: value.expirationDate ?? value.metadata.expirationDate
+        )
+    }
+
+    private func airQualityCategory(_ value: WKAirQualityCategory) -> RichAirQualityCategory {
+        RichAirQualityCategory(
+            index: value.number,
+            name: value.description,
+            minimumIndex: value.range.first ?? value.number,
+            maximumIndex: value.range.last ?? value.number,
+            recommendation: value.recommendation,
+            color: value.color,
+            symbolName: value.glyph
+        )
+    }
+
+    private func livePollutant(_ value: WKPollutant) -> RichPollutant {
+        let (amount, unit) = WeatherKitPollutantNormalizer.normalize(
+            amount: value.amount.data.value,
+            displayUnit: value.displayUnit.name
+        )
+        return RichPollutant(
+            pollutant: pollutant(value.kind.name),
+            amount: amount,
+            unit: unit
         )
     }
 
@@ -439,14 +539,15 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
     }
 
     private func metadata(_ value: WKMetadata, location: RichLocation) -> RichWeatherMetadata {
-        RichWeatherMetadata(
-            attributionURL: nil,
+        let attribution = value.attribution?.storage
+        return RichWeatherMetadata(
+            attributionURL: attribution?.sourceURL ?? attribution?.legalPageURL,
             expiresAt: value.expirationDate,
             language: nil,
             latitude: location.latitude,
             longitude: location.longitude,
-            providerLogo: nil,
-            providerName: "Apple Weather",
+            providerLogo: attribution?.squareMarkURL,
+            providerName: attribution?.serviceName ?? "Apple Weather",
             readAt: value.date,
             reportedAt: value.date,
             temporarilyUnavailable: false,
@@ -580,6 +681,11 @@ private let moonPhases = [
     "thirdQuarter", "waningCrescent",
 ]
 
+private struct WKResponse: Decodable {
+    let attribution: RichWeatherAttribution
+    let locations: [WKEnvelope]
+}
+
 private struct WKEnvelope: Decodable {
     let latitude: Double
     let longitude: Double
@@ -588,6 +694,7 @@ private struct WKEnvelope: Decodable {
 }
 
 private struct WKWeather: Decodable {
+    let availability: WKAvailability
     let currentWeather: WKCurrent
     let hourlyForecast: WKForecast<WKHour>
     let dailyForecast: WKForecast<WKDay>
@@ -597,16 +704,34 @@ private struct WKWeather: Decodable {
     let weatherChanges: WKChanges?
 }
 
+private struct WKAvailability: Decodable {
+    let airQualityAvailability: String
+    let alertAvailability: String
+    let minuteAvailability: String
+}
+
 private struct WKForecast<Value: Decodable>: Decodable {
     let forecast: [Value]
     let metadata: WKMetadata
 }
 
 private struct WKMetadata: Decodable {
+    let attribution: WKAttributionContainer?
     let date: Date
     let expirationDate: Date
     let latitude: Double
     let longitude: Double
+}
+
+private struct WKAttributionContainer: Decodable {
+    let storage: WKAttributionStorage
+}
+
+private struct WKAttributionStorage: Decodable {
+    let serviceName: String
+    let legalPageURL: String
+    let sourceURL: String?
+    let squareMarkURL: String?
 }
 
 private struct WKCurrent: Decodable {
@@ -769,18 +894,45 @@ private struct WKAirQuality: Decodable {
     let scaleIdentifier: String?
     let isSignificant: Bool
     let currentScaleCategory: WKAirQualityCategory
-    let primaryPollutant: WKPollutant
+    let primaryPollutant: WKPollutant?
     let previousDayComparison: WKCaseValue
     let scale: WKAirQualityScale
     let metadata: WKMetadata
+    let pollutants: [String: WKPollutant]
+    let providerAttribution: WKProviderAttribution?
+    let learnMoreURL: String?
+    let measurementDate: Date?
+    let expirationDate: Date?
 }
 
-private struct WKAirQualityCategory: Decodable { let number: Int }
+private struct WKAirQualityCategory: Decodable {
+    let number: Int
+    let description: String
+    let range: [Int]
+    let recommendation: String?
+    let color: String?
+    let glyph: String?
+}
 private struct WKAirQualityScale: Decodable {
+    let identifier: String?
     let shortDisplayName: String?
     let displayName: String?
+    let longDisplayName: String?
+    let range: [Int]?
+    let isNumerical: Bool?
+    let categories: [WKAirQualityCategory]
 }
-private struct WKPollutant: Decodable { let kind: WKCaseValue }
+private struct WKProviderAttribution: Decodable {
+    let name: String
+}
+private struct WKPollutant: Decodable {
+    let kind: WKCaseValue
+    let amount: WKPollutantAmount
+    let displayUnit: WKCaseValue
+}
+private struct WKPollutantAmount: Decodable {
+    let data: WKMeasurement
+}
 
 private struct WKChanges: Decodable {
     let changes: [WKChange]

@@ -53,7 +53,7 @@
     },
     "source": {
       "type": "object",
-      "required": ["name", "transport", "isPrivateImplementation"],
+      "required": ["name", "transport", "isPrivateImplementation", "attribution"],
       "properties": {
         "name": { "const": "Apple Weather" },
         "transport": {
@@ -64,9 +64,35 @@
           ]
         },
         "isPrivateImplementation": { "type": "boolean" },
-        "refresh": { "$ref": "#/$defs/refresh" }
+        "refresh": { "$ref": "#/$defs/refresh" },
+        "attribution": { "$ref": "#/$defs/attribution" }
       },
       "additionalProperties": false
+    },
+    "attribution": {
+      "type": "object",
+      "required": ["serviceName", "legalPageURL"],
+      "properties": {
+        "serviceName": { "type": "string" },
+        "legalPageURL": { "type": "string", "format": "uri" },
+        "combinedMarkLightURL": { "type": "string", "format": "uri" },
+        "combinedMarkDarkURL": { "type": "string", "format": "uri" },
+        "squareMarkURL": { "type": "string", "format": "uri" }
+      },
+      "additionalProperties": false
+    },
+    "availability": {
+      "type": "object",
+      "required": ["airQuality", "alerts", "nextHour"],
+      "properties": {
+        "airQuality": { "$ref": "#/$defs/availabilityStatus" },
+        "alerts": { "$ref": "#/$defs/availabilityStatus" },
+        "nextHour": { "$ref": "#/$defs/availabilityStatus" }
+      },
+      "additionalProperties": false
+    },
+    "availabilityStatus": {
+      "enum": ["available", "temporarilyUnavailable", "unsupported", "unknown"]
     },
     "envelope": {
       "type": "object",
@@ -139,12 +165,22 @@
     },
     "airQualitySummary": {
       "type": "object",
-      "required": ["index", "categoryIndex", "primaryPollutant"],
+      "required": ["index", "categoryIndex", "primaryPollutant", "pollutants"],
       "properties": {
         "index": { "type": "integer" },
         "scale": { "type": "string" },
+        "scaleIdentifier": { "type": "string" },
+        "scaleName": { "type": "string" },
+        "scaleMinimumIndex": { "type": "integer" },
+        "scaleMaximumIndex": { "type": "integer" },
         "categoryIndex": { "type": "integer" },
-        "primaryPollutant": { "$ref": "#/$defs/codedValue" }
+        "category": { "$ref": "#/$defs/airQualityCategory" },
+        "primaryPollutant": { "$ref": "#/$defs/codedValue" },
+        "pollutants": { "$ref": "#/$defs/pollutants" },
+        "providerName": { "type": "string" },
+        "learnMoreURL": { "type": "string", "format": "uri" },
+        "measuredAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" }
       },
       "additionalProperties": false
     },
@@ -171,6 +207,7 @@
         "location": { "$ref": "#/$defs/location" },
         "fetchedAt": { "$ref": "#/$defs/date" },
         "expiresAt": { "$ref": "#/$defs/date" },
+        "availability": { "$ref": "#/$defs/availability" },
         "current": { "$ref": "#/$defs/currentSummary" },
         "today": { "$ref": "#/$defs/daySummary" },
         "airQuality": { "$ref": "#/$defs/airQualitySummary" },
@@ -327,7 +364,17 @@
         "isSignificant": { "type": "boolean" },
         "primaryPollutant": { "$ref": "#/$defs/codedValue" },
         "previousDayComparison": { "$ref": "#/$defs/codedValue" },
-        "pollutants": {
+        "scaleDetails": { "$ref": "#/$defs/airQualityScale" },
+        "category": { "$ref": "#/$defs/airQualityCategory" },
+        "providerName": { "type": "string" },
+        "learnMoreURL": { "type": "string", "format": "uri" },
+        "measuredAt": { "$ref": "#/$defs/date" },
+        "expiresAt": { "$ref": "#/$defs/date" },
+        "pollutants": { "$ref": "#/$defs/pollutants" }
+      },
+      "additionalProperties": false
+    },
+    "pollutants": {
           "type": "array",
           "items": {
             "type": "object",
@@ -339,7 +386,35 @@
             },
             "additionalProperties": false
           }
+    },
+    "airQualityScale": {
+      "type": "object",
+      "required": ["categories"],
+      "properties": {
+        "identifier": { "type": "string" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string" },
+        "minimumIndex": { "type": "integer" },
+        "maximumIndex": { "type": "integer" },
+        "isNumerical": { "type": "boolean" },
+        "categories": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/airQualityCategory" }
         }
+      },
+      "additionalProperties": false
+    },
+    "airQualityCategory": {
+      "type": "object",
+      "required": ["index", "name", "minimumIndex", "maximumIndex"],
+      "properties": {
+        "index": { "type": "integer" },
+        "name": { "type": "string" },
+        "minimumIndex": { "type": "integer" },
+        "maximumIndex": { "type": "integer" },
+        "recommendation": { "type": "string" },
+        "color": { "type": "string" },
+        "symbolName": { "type": "string" }
       },
       "additionalProperties": false
     },
@@ -690,6 +765,7 @@
         "fetchedAt": { "$ref": "#/$defs/date" },
         "expiresAt": { "$ref": "#/$defs/date" },
         "datasetMetadata": { "$ref": "#/$defs/datasetMetadata" },
+        "availability": { "$ref": "#/$defs/availability" },
         "current": { "$ref": "#/$defs/currentConditions" },
         "airQuality": { "$ref": "#/$defs/airQuality" },
         "alertDetailsURL": { "type": "string" },

@@ -13,6 +13,11 @@ struct WeatherProjectionTests {
         #expect(document.schemaVersion == 4)
         #expect(document.summarized().locations[0].id == "46.123,-80.568")
         #expect(document.locationIndex().locations[0].id == "46.123,-80.568")
+        #expect(document.source.attribution.serviceName == "Apple Weather")
+        #expect(
+            document.source.attribution.legalPageURL
+                == "https://weatherkit.apple.com/legal-attribution.html"
+        )
     }
 
     @Test("Detail projections include only requested collections")

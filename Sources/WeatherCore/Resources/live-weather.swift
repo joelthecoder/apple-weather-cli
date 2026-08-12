@@ -9,6 +9,27 @@ private struct LiveWeatherEnvelope: Codable {
     let historicalComparisons: HistoricalComparisons?
 }
 
+private struct LiveWeatherResponse: Codable {
+    let attribution: LiveWeatherAttribution
+    let locations: [LiveWeatherEnvelope]
+}
+
+private struct LiveWeatherAttribution: Codable {
+    let serviceName: String
+    let legalPageURL: String
+    let combinedMarkLightURL: String
+    let combinedMarkDarkURL: String
+    let squareMarkURL: String
+
+    init(_ attribution: WeatherAttribution) {
+        serviceName = attribution.serviceName
+        legalPageURL = attribution.legalPageURL.absoluteString
+        combinedMarkLightURL = attribution.combinedMarkLightURL.absoluteString
+        combinedMarkDarkURL = attribution.combinedMarkDarkURL.absoluteString
+        squareMarkURL = attribution.squareMarkURL.absoluteString
+    }
+}
+
 let values = CommandLine.arguments.dropFirst().compactMap(Double.init)
 guard !values.isEmpty, values.count.isMultiple(of: 2) else {
     FileHandle.standardError.write(Data("Expected one or more latitude/longitude pairs.\n".utf8))
@@ -30,6 +51,7 @@ let completion = DispatchSemaphore(value: 0)
 Task {
     defer { completion.signal() }
     do {
+        async let attribution = WeatherService.shared.attribution
         let result = try await withThrowingTaskGroup(
             of: (Int, LiveWeatherEnvelope).self,
             returning: [LiveWeatherEnvelope].self
@@ -63,7 +85,11 @@ Task {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        FileHandle.standardOutput.write(try encoder.encode(result))
+        let response = LiveWeatherResponse(
+            attribution: LiveWeatherAttribution(try await attribution),
+            locations: result
+        )
+        FileHandle.standardOutput.write(try encoder.encode(response))
     } catch {
         FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
         exit(1)

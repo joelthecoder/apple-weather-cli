@@ -10,7 +10,7 @@ apple-weather schema > schema-v4.json
 
 Use the [weather value guide](FIELD_GUIDE.md) to interpret units, air-quality and UV scales, alert levels, raw codes, and other non-obvious values.
 
-Schema v4 adds complete provider metadata, precipitation-by-type ranges, day parts, next-hour narratives, Weather news placements, change trends, and historical comparisons. Immutable [schema-v2](Schemas/schema-v2.json) and [schema-v3](Schemas/schema-v3.json) files remain under `Documentation/Schemas` for pinned consumers.
+Schema v4 includes complete provider metadata, per-coordinate dataset availability, self-describing regional air-quality categories, pollutant concentrations, precipitation-by-type ranges, day parts, next-hour narratives, Weather news placements, change trends, historical comparisons, and WeatherKit attribution. Immutable [schema-v2](Schemas/schema-v2.json) and [schema-v3](Schemas/schema-v3.json) files remain under `Documentation/Schemas` for pinned consumers.
 
 Dates are ISO 8601 UTC strings. Optional values are omitted when Apple does not provide them. Rich JSON is canonical SI regardless of `--units`; unit-bearing property names are the contract.
 
@@ -40,7 +40,7 @@ generatedAt: date
 source: RichWeatherSource
 ```
 
-`RichWeatherSource` has `name`, `transport`, `isPrivateImplementation`, and optional `refresh`. `refresh` has `requestedAt`, `completedAt`, and `outcome` (`cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`).
+`RichWeatherSource` has `name`, `transport`, `isPrivateImplementation`, `attribution`, and optional `refresh`. `refresh` has `requestedAt`, `completedAt`, and `outcome` (`cacheAlreadyFresh`, `updated`, `timedOut`, or `skipped`). `attribution` contains `serviceName`, `legalPageURL`, and the optional WeatherKit light, dark, and square mark URLs.
 
 ## Compact documents
 
@@ -64,6 +64,7 @@ alertCount: integer
 ```text
 id: string                         location: RichLocation
 fetchedAt: date?                   expiresAt: date?
+availability: RichWeatherAvailability?
 current: WeatherCurrentSummary?    today: WeatherDaySummary?
 airQuality: WeatherAirQualitySummary?
 alerts: WeatherAlertSummary[]
@@ -73,7 +74,9 @@ alerts: WeatherAlertSummary[]
 
 `WeatherDaySummary` contains `startsAt`, `condition`, `temperatureMinCelsius`, `temperatureMaxCelsius`, `precipitationChancePercent`, `precipitationAmountMillimeters`, `snowfallAmountMillimeters`, and optional `sunrise`/`sunset`.
 
-`WeatherAirQualitySummary` contains `index`, optional `scale`, `categoryIndex`, and `primaryPollutant`. `WeatherAlertSummary` contains optional `id`, `description`, `source`, and `detailsURL`, plus `severity`, `significance`, `effectiveAt`, and `expiresAt`.
+`RichWeatherAvailability` has `airQuality`, `alerts`, and `nextHour`; each is `available`, `temporarilyUnavailable`, `unsupported`, or `unknown`.
+
+`WeatherAirQualitySummary` contains the index, scale label/identifier/name/range, current category and recommendation, primary pollutant, measured pollutant concentrations, provider/link attribution, and measurement/expiration dates. `WeatherAlertSummary` contains optional `id`, `description`, `source`, and `detailsURL`, plus `severity`, `significance`, `effectiveAt`, and `expiresAt`.
 
 ## Full document
 
@@ -82,6 +85,7 @@ alerts: WeatherAlertSummary[]
 ```text
 location: RichLocation             fetchedAt: date?
 expiresAt: date?                   datasetMetadata: RichDatasetMetadata
+availability: RichWeatherAvailability?
 current: RichCurrentConditions?    airQuality: RichAirQuality?
 alertDetailsURL: string?           alerts: RichWeatherAlert[]
 hourly: RichHourlyForecast[]       daily: RichDailyForecast[]
@@ -160,7 +164,7 @@ precipitationByTypeNext24Hours: RichPrecipitationRange[]
 
 ### Air quality and alerts
 
-`RichAirQuality` contains `index`, optional `scale`, `categoryIndex`, `isSignificant`, `primaryPollutant`, `previousDayComparison`, and `pollutants`. Each pollutant has `pollutant`, `amount`, and `unit`.
+`RichAirQuality` contains `index`, optional `scale`, `categoryIndex`, `isSignificant`, `primaryPollutant`, `previousDayComparison`, `pollutants`, `scaleDetails`, `category`, provider/link attribution, and measurement/expiration dates. `scaleDetails` includes the provider identifier, display names, min/max, whether it is numerical, and every `RichAirQualityCategory`; each category carries its range, label, recommendation, color, and symbol. Each pollutant has `pollutant`, `amount`, and `unit`.
 
 `RichWeatherAlert`:
 

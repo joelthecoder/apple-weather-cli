@@ -14,6 +14,7 @@ Sunmere
 ☁️ Cloudy  11°C
 Feels 10°C  H 18°C  L 9°C
 Rain 20%  •  Wind 8 km/h  •  Humidity 74%  •  UV 1
+Apple Weather · https://weatherkit.apple.com/legal-attribution.html
 ```
 
 The same command can return structured JSON, shown here with `--pretty` for readability. Omit `--pretty` for identical one-line JSON:
@@ -27,15 +28,49 @@ $ apple-weather current --format json --pretty
   "hourly" : [],
   "location" : {
     "airQuality" : {
+      "category" : {
+        "color" : "#2094FA",
+        "index" : 1,
+        "maximumIndex" : 1,
+        "minimumIndex" : 1,
+        "name" : "Low Health Risk",
+        "recommendation" : "Ideal air quality for outdoor activities.",
+        "symbolName" : "aqi.low"
+      },
       "categoryIndex" : 1,
-      "index" : 2,
+      "expiresAt" : "2026-08-12T13:40:43Z",
+      "index" : 1,
+      "learnMoreURL" : "https://dynamic-link.breezometer.com/?lat=46.123&lon=-80.568&partner=apple",
+      "measuredAt" : "2026-08-12T13:25:43Z",
+      "pollutants" : [
+        {
+          "amount" : 199.94,
+          "pollutant" : { "code" : 11, "name" : "co" },
+          "unit" : { "code" : 0, "name" : "partsPerBillion" }
+        },
+        {
+          "amount" : 4.06,
+          "pollutant" : { "code" : 13, "name" : "pm2point5" },
+          "unit" : { "code" : 1, "name" : "microgramsPerCubicMeter" }
+        }
+      ],
       "primaryPollutant" : {
         "code" : 7,
         "name" : "ozone"
       },
-      "scale" : "AQHI"
+      "providerName" : "BreezoMeter",
+      "scale" : "AQHI",
+      "scaleIdentifier" : "CA.AQHI.2604",
+      "scaleMaximumIndex" : 11,
+      "scaleMinimumIndex" : 1,
+      "scaleName" : "Canada (AQHI)"
     },
     "alerts" : [],
+    "availability" : {
+      "airQuality" : "available",
+      "alerts" : "available",
+      "nextHour" : "available"
+    },
     "current" : {
       "asOf" : "2026-08-12T13:25:43Z",
       "condition" : {
@@ -94,6 +129,13 @@ $ apple-weather current --format json --pretty
   "nextHour" : [],
   "schemaVersion" : 4,
   "source" : {
+    "attribution" : {
+      "combinedMarkDarkURL" : "https://weatherkit.apple.com/assets/branding/en/Apple_Weather_wht_en_3X_090122.png",
+      "combinedMarkLightURL" : "https://weatherkit.apple.com/assets/branding/en/Apple_Weather_blk_en_3X_090122.png",
+      "legalPageURL" : "https://weatherkit.apple.com/legal-attribution.html",
+      "serviceName" : "Apple Weather",
+      "squareMarkURL" : "https://weatherkit.apple.com/assets/branding/square-mark@3x.png"
+    },
     "isPrivateImplementation" : false,
     "name" : "Apple Weather",
     "refresh" : {
@@ -136,7 +178,7 @@ The three live entry points differ only in how they obtain a coordinate:
 
 The CLI then runs its bundled Swift source through Apple's signed `xcrun swift` host and calls public `WeatherKit.WeatherService`. The complete response returns directly to the CLI; Weather.app is not opened and its database is not part of the live request.
 
-WeatherKit supplies current conditions, hourly and daily forecasts, next-hour precipitation, alerts, air quality, weather changes, and historical comparisons. “Historical comparisons” are live WeatherKit products such as how current conditions compare with typical values. They are not a local archive of every past observation.
+WeatherKit supplies current conditions, hourly and daily forecasts, next-hour precipitation, alerts, regional air quality and pollutant concentrations, weather changes, and historical comparisons. Each live result also reports whether air quality, alerts, and next-hour precipitation are `available`, `temporarilyUnavailable`, or `unsupported` at that coordinate. “Historical comparisons” are live WeatherKit products such as how current conditions compare with typical values. They are not a local archive of every past observation.
 
 ### Current-location permission
 
@@ -268,7 +310,7 @@ Available `--include` sections:
 | `location` | Place identity, coordinate, address, and time zone | one object |
 | `current` | Conditions, temperature, humidity, UV, wind, and precipitation | one object |
 | `today` | High/low, precipitation, sunrise, and sunset | one object |
-| `air-quality` | Index, scale, category, and primary pollutant | one object |
+| `air-quality` | Regional index/category, provider, and pollutant concentrations | one object |
 | `alerts` | Compact active-alert summaries | all active summaries |
 | `alert-details` | Complete active-alert records | all active records |
 | `hourly` | Hourly forecast records | 6 |
@@ -298,6 +340,10 @@ Live and cache-backed rich commands use schema version 4. Property names include
     "name": "Apple Weather",
     "transport": "Public WeatherKit live service",
     "isPrivateImplementation": false,
+    "attribution": {
+      "serviceName": "Apple Weather",
+      "legalPageURL": "https://weatherkit.apple.com/legal-attribution.html"
+    },
     "refresh": {
       "outcome": "updated"
     }
@@ -313,7 +359,8 @@ Machine JSON always uses canonical SI fields such as `temperatureCelsius` and `w
 
 | Values | How to read them |
 |---|---|
-| Air quality | Interpret `index` using `scale`; AQHI and U.S. AQI have different ranges. |
+| Air quality | Read `category.name`, `scaleName`, and the scale min/max with `index`; full output includes every regional category. |
+| Dataset availability | `available` means returned, `temporarilyUnavailable` means try later, and `unsupported` means the product is not offered there. |
 | Alerts | Read `severity`, `urgency`, `certainty`, and `responses` by their `name`, not raw `code`. |
 | UV | `0–2` low, `3–5` moderate, `6–7` high, `8–10` very high, `11+` extreme. |
 | Wind | Speeds are m/s; direction is degrees clockwise from true north. |

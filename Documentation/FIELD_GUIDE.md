@@ -47,7 +47,27 @@ This guide explains the numeric, scaled, and coded values in schema v4. Use [JSO
 
 ## Air quality
 
-Always interpret `airQuality.index` with `airQuality.scale`. A value of `5` on Canada's AQHI is not equivalent to `5` on the U.S. AQI.
+Always interpret `airQuality.index` with its returned regional scale. A value of `5` on Canada's AQHI is not equivalent to `5` on the U.S. AQI.
+
+Compact output is self-describing: `scaleName`, `scaleIdentifier`, `scaleMinimumIndex`, `scaleMaximumIndex`, and `category.name` explain the current value. Full output adds `scaleDetails.categories`, including every category's inclusive min/max, display name, recommendation, color, and symbol. Treat these returned fields as authoritative because the scale can vary by coordinate and provider.
+
+Regional scales confirmed across the live city matrix include:
+
+| Short name | Returned scale | Range |
+|---|---|---:|
+| `AQHI` | Canada (AQHI) | 1–11 (`11` represents 10+) |
+| `AQI` | United States (AQI) | 0–500 |
+| `DAQI` | United Kingdom (DAQI) | 1–10 |
+| `IQA` | France (IQA) | 1–6 |
+| `ICARS` | Mexico (ICARS) | 0–201 |
+| `NAQI` | India (NAQI) | 0–500 |
+| `PSI` | Singapore (PSI) | 0–500 |
+| `CAI` | South Korea (CAI) | 0–500 |
+| `AQI` | China (AQI) | 0–500 |
+
+This list is descriptive, not a hard-coded contract. WeatherKit can return another scale, use a scale outside its home country, or mark air quality unsupported. Read the response rather than inferring the scale from `countryCode`.
+
+The 2026-08-12 coverage check used 15 major cities. Calgary returned AQHI; New York and Tokyo returned the U.S. AQI; London returned DAQI; Paris returned IQA; Mexico City returned ICARS; Delhi returned NAQI; Singapore returned PSI; Seoul returned CAI; and Beijing returned China's AQI. Sydney, São Paulo, Cairo, Johannesburg, and Dubai returned no air-quality object during that check. All 15 retained the same normalized response shape; the differences were dataset status, regional scale, provider, category text, primary-pollutant presence, and pollutant count. Availability is live state and can change between requests.
 
 ### Canadian AQHI
 
@@ -77,6 +97,9 @@ Other air-quality fields:
 - `isSignificant` is WeatherKit's flag that the air-quality result is significant enough to highlight.
 - `primaryPollutant.name` identifies the pollutant driving the index.
 - `pollutants[].amount` has no safe standalone interpretation; always read it with `pollutants[].unit.name`.
+- `partsPerBillion` is a gas concentration; `microgramsPerCubicMeter` is a particulate mass concentration.
+- `providerName` and `learnMoreURL` identify the air-quality data provider separately from the document-level Apple Weather attribution.
+- `measuredAt` is the air-quality measurement/model time; air-quality `expiresAt` is that dataset's validity boundary.
 - `previousDayComparison.name` is `unknown`, `muchWorse`, `worse`, `same`, `better`, or `muchBetter`.
 
 Primary-pollutant codes currently decoded by the CLI:
@@ -204,9 +227,19 @@ Apple defines high/low temperature comparisons against long-term averages dating
 | `temporarilyUnavailable` | The provider marked that specific dataset temporarily unavailable. |
 | `expiresAt` | Provider/cache validity boundary, not a promise that conditions cannot change earlier. |
 
+Live `location.availability` reports three independently varying products: `airQuality`, `alerts`, and `nextHour`.
+
+| Dataset status | Meaning |
+|---|---|
+| `available` | WeatherKit supports and returned the product for this coordinate. An alerts array can still be empty because there are no active alerts. |
+| `temporarilyUnavailable` | The product is normally supported but was not available for this request; retry later. |
+| `unsupported` | WeatherKit does not offer that product for the coordinate. |
+| `unknown` | The CLI received a future/unrecognized WeatherKit status and preserved it safely. |
+
 ## Primary references
 
 - [Apple WeatherKit](https://developer.apple.com/documentation/weatherkit/)
+- [Apple Weather attribution](https://developer.apple.com/documentation/weatherkit/weatherattribution)
 - [Apple WeatherKit alert severity](https://developer.apple.com/documentation/weatherkitrestapi/severity)
 - [Apple WeatherKit alert urgency](https://developer.apple.com/documentation/weatherkitrestapi/urgency)
 - [Apple WeatherKit alert certainty](https://developer.apple.com/documentation/weatherkitrestapi/certainty)

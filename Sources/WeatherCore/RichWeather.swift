@@ -11,6 +11,7 @@ public struct RichWeatherDocument: Codable, Sendable {
         refresh: RichWeatherRefresh? = nil,
         transport: String = "Weather.app local cache",
         isPrivateImplementation: Bool = true,
+        attribution: RichWeatherAttribution = .appleWeather,
         locations: [RichLocationWeather]
     ) {
         schemaVersion = 4
@@ -18,7 +19,8 @@ public struct RichWeatherDocument: Codable, Sendable {
         source = RichWeatherSource(
             refresh: refresh,
             transport: transport,
-            isPrivateImplementation: isPrivateImplementation
+            isPrivateImplementation: isPrivateImplementation,
+            attribution: attribution
         )
         self.locations = locations
     }
@@ -41,17 +43,47 @@ public struct RichWeatherSource: Codable, Sendable {
     public let transport: String
     public let isPrivateImplementation: Bool
     public let refresh: RichWeatherRefresh?
+    public let attribution: RichWeatherAttribution
 
     public init(
         refresh: RichWeatherRefresh? = nil,
         transport: String = "Weather.app local cache",
-        isPrivateImplementation: Bool = true
+        isPrivateImplementation: Bool = true,
+        attribution: RichWeatherAttribution = .appleWeather
     ) {
         name = "Apple Weather"
         self.transport = transport
         self.isPrivateImplementation = isPrivateImplementation
         self.refresh = refresh
+        self.attribution = attribution
     }
+}
+
+public struct RichWeatherAttribution: Codable, Sendable {
+    public let serviceName: String
+    public let legalPageURL: String
+    public let combinedMarkLightURL: String?
+    public let combinedMarkDarkURL: String?
+    public let squareMarkURL: String?
+
+    public init(
+        serviceName: String,
+        legalPageURL: String,
+        combinedMarkLightURL: String? = nil,
+        combinedMarkDarkURL: String? = nil,
+        squareMarkURL: String? = nil
+    ) {
+        self.serviceName = serviceName
+        self.legalPageURL = legalPageURL
+        self.combinedMarkLightURL = combinedMarkLightURL
+        self.combinedMarkDarkURL = combinedMarkDarkURL
+        self.squareMarkURL = squareMarkURL
+    }
+
+    public static let appleWeather = RichWeatherAttribution(
+        serviceName: "Apple Weather",
+        legalPageURL: "https://weatherkit.apple.com/legal-attribution.html"
+    )
 }
 
 public struct RichWeatherRefresh: Codable, Sendable {
@@ -78,6 +110,7 @@ public struct RichLocationWeather: Codable, Sendable {
     public let fetchedAt: Date?
     public let expiresAt: Date?
     public let datasetMetadata: RichDatasetMetadata
+    public let availability: RichWeatherAvailability?
     public let current: RichCurrentConditions?
     public let airQuality: RichAirQuality?
     public let alertDetailsURL: String?
@@ -95,6 +128,7 @@ public struct RichLocationWeather: Codable, Sendable {
         fetchedAt: Date?,
         expiresAt: Date?,
         datasetMetadata: RichDatasetMetadata = .init(),
+        availability: RichWeatherAvailability? = nil,
         current: RichCurrentConditions?,
         airQuality: RichAirQuality?,
         alertDetailsURL: String? = nil,
@@ -111,6 +145,7 @@ public struct RichLocationWeather: Codable, Sendable {
         self.fetchedAt = fetchedAt
         self.expiresAt = expiresAt
         self.datasetMetadata = datasetMetadata
+        self.availability = availability
         self.current = current
         self.airQuality = airQuality
         self.alertDetailsURL = alertDetailsURL
@@ -122,6 +157,29 @@ public struct RichLocationWeather: Codable, Sendable {
         self.weatherChanges = weatherChanges
         self.historicalComparisons = historicalComparisons
         self.dataNotice = dataNotice
+    }
+}
+
+public enum RichAvailabilityStatus: String, Codable, Sendable {
+    case available
+    case temporarilyUnavailable
+    case unsupported
+    case unknown
+}
+
+public struct RichWeatherAvailability: Codable, Sendable {
+    public let airQuality: RichAvailabilityStatus
+    public let alerts: RichAvailabilityStatus
+    public let nextHour: RichAvailabilityStatus
+
+    public init(
+        airQuality: RichAvailabilityStatus,
+        alerts: RichAvailabilityStatus,
+        nextHour: RichAvailabilityStatus
+    ) {
+        self.airQuality = airQuality
+        self.alerts = alerts
+        self.nextHour = nextHour
     }
 }
 
@@ -279,6 +337,98 @@ public struct RichAirQuality: Codable, Sendable {
     public let primaryPollutant: CodedValue
     public let previousDayComparison: CodedValue
     public let pollutants: [RichPollutant]
+    public let scaleDetails: RichAirQualityScale?
+    public let category: RichAirQualityCategory?
+    public let providerName: String?
+    public let learnMoreURL: String?
+    public let measuredAt: Date?
+    public let expiresAt: Date?
+
+    public init(
+        index: Int,
+        scale: String?,
+        categoryIndex: Int,
+        isSignificant: Bool,
+        primaryPollutant: CodedValue,
+        previousDayComparison: CodedValue,
+        pollutants: [RichPollutant],
+        scaleDetails: RichAirQualityScale? = nil,
+        category: RichAirQualityCategory? = nil,
+        providerName: String? = nil,
+        learnMoreURL: String? = nil,
+        measuredAt: Date? = nil,
+        expiresAt: Date? = nil
+    ) {
+        self.index = index
+        self.scale = scale
+        self.categoryIndex = categoryIndex
+        self.isSignificant = isSignificant
+        self.primaryPollutant = primaryPollutant
+        self.previousDayComparison = previousDayComparison
+        self.pollutants = pollutants
+        self.scaleDetails = scaleDetails
+        self.category = category
+        self.providerName = providerName
+        self.learnMoreURL = learnMoreURL
+        self.measuredAt = measuredAt
+        self.expiresAt = expiresAt
+    }
+}
+
+public struct RichAirQualityScale: Codable, Sendable {
+    public let identifier: String?
+    public let name: String?
+    public let shortName: String?
+    public let minimumIndex: Int?
+    public let maximumIndex: Int?
+    public let isNumerical: Bool?
+    public let categories: [RichAirQualityCategory]
+
+    public init(
+        identifier: String?,
+        name: String?,
+        shortName: String?,
+        minimumIndex: Int?,
+        maximumIndex: Int?,
+        isNumerical: Bool?,
+        categories: [RichAirQualityCategory]
+    ) {
+        self.identifier = identifier
+        self.name = name
+        self.shortName = shortName
+        self.minimumIndex = minimumIndex
+        self.maximumIndex = maximumIndex
+        self.isNumerical = isNumerical
+        self.categories = categories
+    }
+}
+
+public struct RichAirQualityCategory: Codable, Sendable {
+    public let index: Int
+    public let name: String
+    public let minimumIndex: Int
+    public let maximumIndex: Int
+    public let recommendation: String?
+    public let color: String?
+    public let symbolName: String?
+
+    public init(
+        index: Int,
+        name: String,
+        minimumIndex: Int,
+        maximumIndex: Int,
+        recommendation: String?,
+        color: String?,
+        symbolName: String?
+    ) {
+        self.index = index
+        self.name = name
+        self.minimumIndex = minimumIndex
+        self.maximumIndex = maximumIndex
+        self.recommendation = recommendation
+        self.color = color
+        self.symbolName = symbolName
+    }
 }
 
 public struct RichPollutant: Codable, Sendable {
@@ -568,6 +718,7 @@ extension RichWeatherDocument {
                 fetchedAt: weather.fetchedAt,
                 expiresAt: weather.expiresAt,
                 datasetMetadata: weather.datasetMetadata,
+                availability: weather.availability,
                 current: weather.current,
                 airQuality: weather.airQuality,
                 alertDetailsURL: weather.alertDetailsURL,

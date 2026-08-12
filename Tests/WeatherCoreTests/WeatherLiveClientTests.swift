@@ -84,6 +84,21 @@ struct WeatherLiveClientTests {
         #expect(result.standardError.isEmpty)
     }
 
+    @Test("Normalizes WeatherKit pollutant storage into display units")
+    func pollutantUnits() {
+        let gas = WeatherKitPollutantNormalizer.normalize(amount: 20_815.5, displayUnit: "ppb")
+        let particles = WeatherKitPollutantNormalizer.normalize(
+            amount: 0.004061,
+            displayUnit: "microgramsPerM3"
+        )
+
+        #expect(abs(gas.0 - 20.8155) < 0.000_001)
+        #expect(gas.1.name == "partsPerBillion")
+        #expect(abs(particles.0 - 4.061) < 0.000_001)
+        #expect(particles.1.name == "microgramsPerCubicMeter")
+        #expect(WeatherKitPollutantNormalizer.primaryName(nil) == "notAvailable")
+    }
+
     private var place: RichLocationWeather {
         RichLocationWeather(
             location: RichLocation(

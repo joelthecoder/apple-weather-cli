@@ -33,6 +33,7 @@ public struct WeatherLocationSummary: Codable, Sendable {
     public let location: RichLocation
     public let fetchedAt: Date?
     public let expiresAt: Date?
+    public let availability: RichWeatherAvailability?
     public let current: WeatherCurrentSummary?
     public let today: WeatherDaySummary?
     public let airQuality: WeatherAirQualitySummary?
@@ -66,8 +67,18 @@ public struct WeatherDaySummary: Codable, Sendable {
 public struct WeatherAirQualitySummary: Codable, Sendable {
     public let index: Int
     public let scale: String?
+    public let scaleIdentifier: String?
+    public let scaleName: String?
+    public let scaleMinimumIndex: Int?
+    public let scaleMaximumIndex: Int?
     public let categoryIndex: Int
+    public let category: RichAirQualityCategory?
     public let primaryPollutant: CodedValue
+    public let pollutants: [RichPollutant]
+    public let providerName: String?
+    public let learnMoreURL: String?
+    public let measuredAt: Date?
+    public let expiresAt: Date?
 }
 
 public struct WeatherAlertSummary: Codable, Sendable {
@@ -217,6 +228,7 @@ extension RichLocationWeather {
             location: location,
             fetchedAt: fetchedAt,
             expiresAt: expiresAt,
+            availability: availability,
             current: current.map {
                 WeatherCurrentSummary(
                     asOf: $0.asOf,
@@ -248,8 +260,18 @@ extension RichLocationWeather {
                 WeatherAirQualitySummary(
                     index: $0.index,
                     scale: $0.scale,
+                    scaleIdentifier: $0.scaleDetails?.identifier,
+                    scaleName: $0.scaleDetails?.name,
+                    scaleMinimumIndex: $0.scaleDetails?.minimumIndex,
+                    scaleMaximumIndex: $0.scaleDetails?.maximumIndex,
                     categoryIndex: $0.categoryIndex,
-                    primaryPollutant: $0.primaryPollutant
+                    category: $0.category,
+                    primaryPollutant: $0.primaryPollutant,
+                    pollutants: $0.pollutants,
+                    providerName: $0.providerName,
+                    learnMoreURL: $0.learnMoreURL,
+                    measuredAt: $0.measuredAt,
+                    expiresAt: $0.expiresAt
                 )
             },
             alerts: alerts.map {

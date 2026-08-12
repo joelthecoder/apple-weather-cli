@@ -110,11 +110,11 @@ Unless `--cached` is supplied, the CLI runs the bundled `live-weather.swift` res
 xcrun swift live-weather.swift latitude longitude ...
 ```
 
-The script imports `WeatherKit`, calls `WeatherService.shared.weather(for:)`, requests historical comparisons, and encodes the native `Codable` models. On macOS 26 that representation also carries air quality and weather changes that are not obvious from the aggregate public `Weather` declaration. `LiveWeatherClient` decodes and normalizes the response into schema v4, while retaining Weather.app-only cached news and notices.
+The script imports `WeatherKit`, calls `WeatherService.shared.weather(for:)`, requests historical comparisons and official WeatherKit attribution, and encodes the native `Codable` models. On macOS 26 that representation also carries dataset availability, regional air-quality scales, pollutant concentrations, and weather changes. `LiveWeatherClient` decodes and normalizes the response into schema v4, while retaining Weather.app-only cached news and notices.
 
 Why the signed host? A plain ad-hoc CLI reaches `com.apple.weatherkit.authservice` but is rejected because it lacks a provisioned WeatherKit entitlement. Apple's signed Swift interpreter is accepted as a development host. The project executes source inside that unmodified host; it does not copy an entitlement, patch a signature, inject a process, or masquerade as Weather.app. This is unsupported integration plumbing and may change in a future macOS/Xcode release.
 
-`--cached` skips `xcrun`, networking, and live normalization entirely. Neither path opens Weather.app. `source.refresh.requestedAt` and `completedAt` expose request timing structurally without contaminating JSON stdout with warnings.
+`--cached` skips `xcrun`, networking, and live normalization entirely. Neither path opens Weather.app. `source.refresh.requestedAt` and `completedAt` expose request timing structurally without contaminating JSON stdout with warnings. Every document carries Apple Weather's legal-attribution URL; live documents also carry the official light, dark, and square mark URLs returned by WeatherKit.
 
 ## 4. Location and uncached places
 

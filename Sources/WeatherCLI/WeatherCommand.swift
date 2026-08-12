@@ -435,11 +435,13 @@ private func refreshing(
         return RichWeatherDocument(refresh: cached.source.refresh, locations: locations)
     }
     let now = Date.now
-    let live = try WeatherLiveClient(runner: ProcessRunner()).refresh(locations, at: coordinates)
+    let live = try WeatherLiveClient(runner: ProcessRunner()).refreshResult(
+        locations, at: coordinates)
     return RichWeatherDocument(
         refresh: RichWeatherRefresh(requestedAt: now, outcome: .updated),
         transport: "Public WeatherKit live service + optional Weather.app cache enrichment",
-        locations: live
+        attribution: live.attribution,
+        locations: live.locations
     )
 }
 
@@ -448,13 +450,17 @@ private func liveWeather(
     isCurrentLocation: Bool
 ) throws -> (RichWeatherDocument, RichLocationWeather) {
     let requestedAt = Date.now
-    let weather = try WeatherLiveClient(runner: ProcessRunner()).fetch(
+    let live = try WeatherLiveClient(runner: ProcessRunner()).fetchResult(
         location: richLocation(from: precise, isCurrentLocation: isCurrentLocation)
     )
+    guard let weather = live.locations.first else {
+        throw WeatherLiveClient<ProcessRunner>.LiveError.incompleteResponse
+    }
     let document = RichWeatherDocument(
         refresh: RichWeatherRefresh(requestedAt: requestedAt, outcome: .updated),
         transport: "Public WeatherKit live service",
         isPrivateImplementation: false,
+        attribution: live.attribution,
         locations: [weather]
     )
     return (document, weather)
@@ -560,7 +566,8 @@ private func emitDetail(
             RichCurrentRenderer().render(
                 weather,
                 color: hasColor,
-                units: options.units.weatherUnits
+                units: options.units.weatherUnits,
+                attribution: document.source.attribution
             )
         )
     } else if options.full {
@@ -569,6 +576,7 @@ private func emitDetail(
             refresh: document.source.refresh,
             transport: document.source.transport,
             isPrivateImplementation: document.source.isPrivateImplementation,
+            attribution: document.source.attribution,
             locations: [weather]
         )
         print(try encodeJSON(selected, pretty: options.cache.pretty))
@@ -613,7 +621,13 @@ private func emitLiveDetail(
     if format == .text || (format == .auto && isTerminal) {
         let hasColor =
             !noColor && ProcessInfo.processInfo.environment["NO_COLOR"] == nil && isTerminal
-        print(RichCurrentRenderer().render(weather, color: hasColor))
+        print(
+            RichCurrentRenderer().render(
+                weather,
+                color: hasColor,
+                attribution: document.source.attribution
+            )
+        )
     } else {
         let detail = document.detail(
             for: weather,
@@ -686,7 +700,8 @@ private struct RichCurrentRenderer {
     func render(
         _ weather: RichLocationWeather,
         color: Bool,
-        units: WeatherUnitSystem = .auto
+        units: WeatherUnitSystem = .auto,
+        attribution: RichWeatherAttribution = .appleWeather
     ) -> String {
         guard let current = weather.current else { return "Current conditions unavailable" }
         let today = weather.daily.first
@@ -703,6 +718,7 @@ private struct RichCurrentRenderer {
             "Feels \(formatter.temperature(celsius: current.feelsLikeCelsius))  H \(high)  L \(low)",
             "Rain \(rain)%  •  Wind \(formatter.windSpeed(metersPerSecond: current.windSpeedMetersPerSecond))  •  Humidity \(current.humidityPercent)%  •  UV \(current.uvIndex)",
             warning,
+            "\(attribution.serviceName) · \(attribution.legalPageURL)",
         ].compactMap { $0 }
         guard color else { return lines.joined(separator: "\n") }
         return "\u{001B}[1;36m\(lines[0])\u{001B}[0m\n" + lines.dropFirst().joined(separator: "\n")
