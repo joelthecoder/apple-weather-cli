@@ -56,8 +56,14 @@
       "required": ["name", "transport", "isPrivateImplementation"],
       "properties": {
         "name": { "const": "Apple Weather" },
-        "transport": { "const": "Weather.app local cache" },
-        "isPrivateImplementation": { "const": true },
+        "transport": {
+          "enum": [
+            "Weather.app local cache",
+            "Public WeatherKit live service",
+            "Public WeatherKit live service + optional Weather.app cache enrichment"
+          ]
+        },
+        "isPrivateImplementation": { "type": "boolean" },
         "refresh": { "$ref": "#/$defs/refresh" }
       },
       "additionalProperties": false

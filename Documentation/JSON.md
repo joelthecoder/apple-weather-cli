@@ -8,6 +8,8 @@ The exhaustive machine contract is [schema-v4](../Sources/WeatherCLI/Resources/s
 apple-weather schema > schema-v4.json
 ```
 
+Use the [weather value guide](FIELD_GUIDE.md) to interpret units, air-quality and UV scales, alert levels, raw codes, and other non-obvious values.
+
 Schema v4 adds complete provider metadata, precipitation-by-type ranges, day parts, next-hour narratives, Weather news placements, change trends, and historical comparisons. Immutable [schema-v2](Schemas/schema-v2.json) and [schema-v3](Schemas/schema-v3.json) files remain under `Documentation/Schemas` for pinned consumers.
 
 Dates are ISO 8601 UTC strings. Optional values are omitted when Apple does not provide them. Rich JSON is canonical SI regardless of `--units`; unit-bearing property names are the contract.

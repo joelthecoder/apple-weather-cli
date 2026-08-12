@@ -16,6 +16,98 @@ Feels 10°C  H 18°C  L 9°C
 Rain 20%  •  Wind 8 km/h  •  Humidity 74%  •  UV 1
 ```
 
+The same command can return structured JSON, shown here with `--pretty` for readability. Omit `--pretty` for identical one-line JSON:
+
+```console
+$ apple-weather current --format json --pretty
+{
+  "alerts" : [],
+  "daily" : [],
+  "generatedAt" : "2026-08-12T13:28:47Z",
+  "hourly" : [],
+  "location" : {
+    "airQuality" : {
+      "categoryIndex" : 1,
+      "index" : 2,
+      "primaryPollutant" : {
+        "code" : 7,
+        "name" : "ozone"
+      },
+      "scale" : "AQHI"
+    },
+    "alerts" : [],
+    "current" : {
+      "asOf" : "2026-08-12T13:25:43Z",
+      "condition" : {
+        "artwork" : {
+          "emoji" : "☁️",
+          "kind" : "sfSymbol",
+          "name" : "cloud",
+          "renderingMode" : "multicolor"
+        },
+        "code" : 5,
+        "name" : "cloudy"
+      },
+      "feelsLikeCelsius" : 10.4,
+      "humidityPercent" : 74,
+      "precipitationIntensityMillimetersPerHour" : 0,
+      "temperatureCelsius" : 11.2,
+      "uvIndex" : 1,
+      "windGustMetersPerSecond" : 3.1,
+      "windSpeedMetersPerSecond" : 2.2
+    },
+    "expiresAt" : "2026-08-12T13:30:43Z",
+    "fetchedAt" : "2026-08-12T13:25:43Z",
+    "id" : "46.123,-80.568",
+    "location" : {
+      "city" : "Sunmere",
+      "country" : "Canada",
+      "countryCode" : "CA",
+      "isCurrentLocation" : true,
+      "latitude" : 46.1234,
+      "longitude" : -80.5678,
+      "name" : "Sunmere",
+      "region" : "ON",
+      "timeZone" : "America/Toronto"
+    },
+    "today" : {
+      "condition" : {
+        "artwork" : {
+          "emoji" : "🌧️",
+          "kind" : "sfSymbol",
+          "name" : "cloud.rain",
+          "renderingMode" : "multicolor"
+        },
+        "code" : 22,
+        "name" : "rain"
+      },
+      "precipitationAmountMillimeters" : 4.8,
+      "precipitationChancePercent" : 20,
+      "snowfallAmountMillimeters" : 0,
+      "startsAt" : "2026-08-12T04:00:00Z",
+      "sunrise" : "2026-08-12T12:19:08Z",
+      "sunset" : "2026-08-13T03:02:02Z",
+      "temperatureMaxCelsius" : 18.1,
+      "temperatureMinCelsius" : 9.3
+    }
+  },
+  "nextHour" : [],
+  "schemaVersion" : 4,
+  "source" : {
+    "isPrivateImplementation" : false,
+    "name" : "Apple Weather",
+    "refresh" : {
+      "completedAt" : "2026-08-12T13:28:47Z",
+      "outcome" : "updated",
+      "requestedAt" : "2026-08-12T13:28:46Z"
+    },
+    "transport" : "Public WeatherKit live service"
+  }
+}
+```
+
+Values above are illustrative; fields are omitted when unavailable. See the [weather value guide](Documentation/FIELD_GUIDE.md) for units, scales, ranges, and code meanings.
+
 ```bash
 apple-weather current --format json --pretty
 apple-weather forecast "Austin, Texas" --json --pretty
@@ -217,11 +309,23 @@ Direct `current`, `forecast`, and `at` live responses report `isPrivateImplement
 
 Machine JSON always uses canonical SI fields such as `temperatureCelsius` and `windSpeedMetersPerSecond`. `--units auto|metric|imperial` changes terminal presentation only.
 
-For every response shape and property, see [Documentation/JSON.md](Documentation/JSON.md). The same contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v4.json) or from `apple-weather schema`.
+### Value index
+
+| Values | How to read them |
+|---|---|
+| Air quality | Interpret `index` using `scale`; AQHI and U.S. AQI have different ranges. |
+| Alerts | Read `severity`, `urgency`, `certainty`, and `responses` by their `name`, not raw `code`. |
+| UV | `0–2` low, `3–5` moderate, `6–7` high, `8–10` very high, `11+` extreme. |
+| Wind | Speeds are m/s; direction is degrees clockwise from true north. |
+| Pressure and visibility | Sea-level pressure is millibars; visibility is meters. |
+| Rain and snow | Chance is `%`, amount is `mm`, intensity is `mm/hour`; these are different quantities. |
+| Conditions and other codes | Every raw integer `code` has a normalized companion `name`; applications should use the name. |
+
+For meanings, ranges, units, and code tables, see the [weather value guide](Documentation/FIELD_GUIDE.md). For every response shape and property, see [Documentation/JSON.md](Documentation/JSON.md). The machine contract is available as [JSON Schema](Sources/WeatherCLI/Resources/schema-v4.json) or from `apple-weather schema`.
 
 ## Condition artwork
 
-Conditions include a stable name, Apple's numeric code, native SF Symbol metadata, and a portable emoji:
+Conditions include a stable name, the CLI's normalized numeric code, native SF Symbol metadata, and a portable emoji:
 
 ```json
 {
