@@ -397,7 +397,7 @@ extension WeatherCommand {
                 longitude: -104.9903
             )
             print("✓ Native macOS geocoding available")
-            _ = try WeatherLiveClient(runner: ProcessRunner()).fetch(
+            _ = try WeatherLiveClient(runner: ProcessRunner(timeout: 30)).fetch(
                 location: richLocation(from: location, isCurrentLocation: false)
             )
             print("✓ Public WeatherKit live service reachable")
@@ -435,7 +435,7 @@ private func refreshing(
         return RichWeatherDocument(refresh: cached.source.refresh, locations: locations)
     }
     let now = Date.now
-    let live = try WeatherLiveClient(runner: ProcessRunner()).refreshResult(
+    let live = try WeatherLiveClient(runner: ProcessRunner(timeout: 30)).refreshResult(
         locations, at: coordinates)
     return RichWeatherDocument(
         refresh: RichWeatherRefresh(requestedAt: now, outcome: .updated),
@@ -450,7 +450,7 @@ private func liveWeather(
     isCurrentLocation: Bool
 ) throws -> (RichWeatherDocument, RichLocationWeather) {
     let requestedAt = Date.now
-    let live = try WeatherLiveClient(runner: ProcessRunner()).fetchResult(
+    let live = try WeatherLiveClient(runner: ProcessRunner(timeout: 30)).fetchResult(
         location: richLocation(from: precise, isCurrentLocation: isCurrentLocation)
     )
     guard let weather = live.locations.first else {

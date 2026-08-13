@@ -1,4 +1,16 @@
+import Darwin
 import Foundation
+
+public enum ProcessRunnerError: Error, LocalizedError, Equatable, Sendable {
+    case timedOut(TimeInterval)
+
+    public var errorDescription: String? {
+        switch self {
+        case .timedOut(let timeout):
+            "Command timed out after \(timeout.formatted()) seconds."
+        }
+    }
+}
 
 public struct CommandResult: Equatable, Sendable {
     public let status: Int32
@@ -17,7 +29,11 @@ public protocol CommandRunning: Sendable {
 }
 
 public struct ProcessRunner: CommandRunning {
-    public init() {}
+    private let timeout: TimeInterval?
+
+    public init(timeout: TimeInterval? = nil) {
+        self.timeout = timeout
+    }
 
     public func run(executable: URL, arguments: [String]) throws -> CommandResult {
         let process = Process()
@@ -28,7 +44,12 @@ public struct ProcessRunner: CommandRunning {
         process.standardOutput = output
         process.standardError = error
 
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+
         try process.run()
+        output.fileHandleForWriting.closeFile()
+        error.fileHandleForWriting.closeFile()
         let captures = ProcessCaptures()
         let reads = DispatchGroup()
         reads.enter()
@@ -41,8 +62,31 @@ public struct ProcessRunner: CommandRunning {
             captures.setError(error.fileHandleForReading.readDataToEndOfFile())
             reads.leave()
         }
-        process.waitUntilExit()
+
+        let timedOut =
+            timeout.map {
+                exited.wait(timeout: .now() + $0) == .timedOut
+            }
+            ?? {
+                exited.wait()
+                return false
+            }()
+        if timedOut {
+            if process.isRunning {
+                process.terminate()
+            }
+            if exited.wait(timeout: .now() + 1) == .timedOut {
+                if process.isRunning {
+                    Darwin.kill(process.processIdentifier, SIGKILL)
+                }
+                exited.wait()
+            }
+        }
         reads.wait()
+
+        if timedOut {
+            throw ProcessRunnerError.timedOut(timeout ?? 0)
+        }
 
         return CommandResult(
             status: process.terminationStatus,

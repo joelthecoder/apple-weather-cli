@@ -84,6 +84,25 @@ struct WeatherLiveClientTests {
         #expect(result.standardError.isEmpty)
     }
 
+    @Test("Process runner terminates a command when its deadline expires")
+    func processTimeout() {
+        let started = ContinuousClock.now
+
+        do {
+            _ = try ProcessRunner(timeout: 0.1).run(
+                executable: URL(fileURLWithPath: "/bin/sleep"),
+                arguments: ["30"]
+            )
+            Issue.record("Expected the command to time out")
+        } catch let error as ProcessRunnerError {
+            #expect(error == .timedOut(0.1))
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+
+        #expect(started.duration(to: .now) < .seconds(2))
+    }
+
     @Test("Normalizes WeatherKit pollutant storage into display units")
     func pollutantUnits() {
         let gas = WeatherKitPollutantNormalizer.normalize(amount: 20_815.5, displayUnit: "ppb")
