@@ -19,7 +19,10 @@ struct WeatherCacheStore: Sendable {
     let databaseURL: URL
 
     func rows(queryNamed name: String) throws -> [WeatherCacheRow] {
-        guard let queryURL = Bundle.module.url(forResource: name, withExtension: "sql") else {
+        guard
+            let queryURL = Bundle.module.url(
+                forResource: name, withExtension: "sql", subdirectory: "Resources")
+        else {
             throw StoreError.missingQuery(name)
         }
         let sql = try String(contentsOf: queryURL, encoding: .utf8)

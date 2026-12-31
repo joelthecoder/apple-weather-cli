@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
+     role="img" aria-labelledby="title desc">
+  <title id="title">apple-weather-cli</title>
+  <desc id="desc">A navy terminal prompt inside a white cloud, with a golden sun against a blue sky.</desc>
+  <defs>
+    <linearGradient id="sky" x1=".25" y1="0" x2=".68" y2="1">
+      <stop stop-color="#36B3F1"/>
+      <stop offset=".48" stop-color="#1687D0"/>
+      <stop offset="1" stop-color="#0750A8"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#FFF187"/>
+      <stop offset=".42" stop-color="#FFD334"/>
+      <stop offset=".8" stop-color="#FFAB00"/>
+    </linearGradient>
+    <linearGradient id="cloud" x2="0" y2="1">
+      <stop offset=".35" stop-color="white"/>
+      <stop offset="1" stop-color="#E2F2FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#sky)"/>
+  <circle cx="177" cy="85" r="52" fill="url(#sun)"/>
+  <path fill="url(#cloud)" d="M67 206A42 42 0 0 1 56 123.45 A62 62 0 0 1 173 106.25 A50 50 0 1 1 178 206Z"/>
+  <path d="M80 116 L110 143 80 170 M139 170 H176" fill="none" stroke="#063E85"
+        stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

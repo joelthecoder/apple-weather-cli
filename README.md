@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Assets/weather-glass.svg" width="180" alt="apple-weather-cli icon">
+  <img src="Assets/Orca/ProjectIcon/master.svg" width="160" alt="apple-weather-cli logo">
 </p>
 
 # apple-weather-cli
@@ -417,6 +417,7 @@ It appears in Services/Quick Actions and runs `apple-weather current`.
 
 ## Icon assets
 
+- [Project logo](Assets/Orca/ProjectIcon/) contains the editable SVG and the PNG used in Orca.
 - [Assets/weather-glass.svg](Assets/weather-glass.svg) is the flattened source.
 - [Assets/IconLayers](Assets/IconLayers) contains the layered SVG artwork.
 - [Assets/apple-weather.icns](Assets/apple-weather.icns) is the installed helper icon.
@@ -437,7 +438,15 @@ make build
 make install
 ```
 
-`make check` runs strict Swift formatting and the Swift Testing suite. Unit tests construct cache fixtures in memory and do not require live weather or personal location data.
+`make check` checks formatting, runs the tests with the versions in `Package.resolved`, and compares the CLI's `schema` output with the bundled JSON source. Tests use synthetic data and a temporary SQLite database. On macOS the build includes the CoreLocation helper and the check also type-checks the WeatherKit script. Neither check requests your location or contacts WeatherKit.
+
+After changing package versions, run `make resolve` and include the updated `Package.resolved` with the manifest.
+
+### GitHub Actions
+
+[CI](.github/workflows/ci.yml) runs one Ubuntu job for code and build changes pushed to `master` or submitted in a review-ready pull request targeting `master`. It skips documentation and artwork changes, cancels superseded runs, and limits each job to five minutes. It uses the runner's Swift installation with `make check SWIFT=swift`.
+
+For changes to the location helper or WeatherKit script, run `make check` on a Mac or choose **Actions → CI → Run workflow** for a macOS job. Linux covers the offline tests and CLI packaging. Live weather and location still require macOS.
 
 ## License
 

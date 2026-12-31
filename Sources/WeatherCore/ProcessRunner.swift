@@ -1,5 +1,10 @@
-import Darwin
 import Foundation
+
+#if os(Linux)
+    import Glibc
+#else
+    import Darwin
+#endif
 
 public enum ProcessRunnerError: Error, LocalizedError, Equatable, Sendable {
     case timedOut(TimeInterval)
@@ -77,7 +82,7 @@ public struct ProcessRunner: CommandRunning {
             }
             if exited.wait(timeout: .now() + 1) == .timedOut {
                 if process.isRunning {
-                    Darwin.kill(process.processIdentifier, SIGKILL)
+                    kill(process.processIdentifier, SIGKILL)
                 }
                 exited.wait()
             }

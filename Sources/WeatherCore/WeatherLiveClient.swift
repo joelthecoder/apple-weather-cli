@@ -87,7 +87,9 @@ public struct WeatherLiveClient<Runner: CommandRunning>: Sendable {
         guard !cached.isEmpty else {
             return WeatherLiveResult(attribution: .appleWeather, locations: [])
         }
-        guard let helper = Bundle.module.url(forResource: "live-weather", withExtension: "swift")
+        guard
+            let helper = Bundle.module.url(
+                forResource: "live-weather", withExtension: "swift", subdirectory: "Resources")
         else { throw LiveError.helperMissing }
 
         let requestCoordinates =

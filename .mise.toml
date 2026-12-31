@@ -1,5 +1,5 @@
 [tools]
-swift = "6.3.3"
+swift = "6.4.4"
 
 [tasks.resolve]
 description = "Resolve Swift package dependencies"
@@ -15,7 +15,7 @@ run = "swift format lint --recursive --strict Sources Tests Package.swift"
 
 [tasks.test]
 description = "Run the Swift Testing suite"
-run = "swift test --parallel"
+run = "make test SWIFT=swift"
 
 [tasks.build]
 description = "Build an optimized binary"
@@ -23,4 +23,4 @@ run = "swift build -c release"
 
 [tasks.check]
 description = "Run all repository checks"
-depends = ["lint", "test"]
+run = "make check SWIFT=swift"

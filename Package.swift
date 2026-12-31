@@ -6,8 +6,7 @@ let package = Package(
     name: "apple-weather-cli",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "apple-weather", targets: ["WeatherCLI"]),
-        .executable(name: "apple-weather-location", targets: ["LocationHelper"]),
+        .executable(name: "apple-weather", targets: ["WeatherCLI"])
     ],
     dependencies: [
         .package(
@@ -20,7 +19,8 @@ let package = Package(
         .target(
             name: "WeatherCore",
             dependencies: ["CSQLite"],
-            resources: [.process("Resources")]
+            // Copy the directory intact so Swift Build preserves the runtime Swift script.
+            resources: [.copy("Resources")]
         ),
         .executableTarget(
             name: "WeatherCLI",
@@ -30,11 +30,20 @@ let package = Package(
             ],
             resources: [.copy("Resources/schema-v4.json")]
         ),
-        .executableTarget(
-            name: "LocationHelper",
-            linkerSettings: [.linkedFramework("CoreLocation")]
-        ),
-        .testTarget(name: "WeatherCoreTests", dependencies: ["WeatherCore"]),
+        .testTarget(name: "WeatherCoreTests", dependencies: ["WeatherCore", "CSQLite"]),
     ],
     swiftLanguageModes: [.v6]
 )
+
+// Linux CI can build the CLI and run the offline tests without CoreLocation.
+#if os(macOS)
+    package.products.append(
+        .executable(name: "apple-weather-location", targets: ["LocationHelper"])
+    )
+    package.targets.append(
+        .executableTarget(
+            name: "LocationHelper",
+            linkerSettings: [.linkedFramework("CoreLocation")]
+        )
+    )
+#endif

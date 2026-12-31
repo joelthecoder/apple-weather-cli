@@ -30,6 +30,10 @@ icons: ## Build the legacy macOS ICNS from the 1024px SVG (requires librsvg)
 	sh ./scripts/build-icons.sh
 
 check: lint test ## Run every repository check
+	.build/debug/apple-weather schema | cmp - Sources/WeatherCLI/Resources/schema-v4.json
+ifeq ($(shell uname -s),Darwin)
+	xcrun swiftc -typecheck Sources/WeatherCore/Resources/live-weather.swift
+endif
 
 format: ## Format Swift source files
 	$(SWIFT) format --recursive --in-place Sources Tests Package.swift
@@ -38,7 +42,7 @@ lint: ## Enforce Swift formatting
 	$(SWIFT) format lint --recursive --strict Sources Tests Package.swift
 
 test: ## Run the parallel Swift Testing suite
-	$(SWIFT) test --parallel
+	$(SWIFT) test --parallel --force-resolved-versions
 
 install: build ## Install the CLI, resources, icon, and location helper
 	install -d "$(INSTALL_DIR)"

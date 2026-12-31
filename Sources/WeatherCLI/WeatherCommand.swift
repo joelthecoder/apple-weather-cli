@@ -1,7 +1,12 @@
 import ArgumentParser
-import Darwin
 import Foundation
 import WeatherCore
+
+#if os(Linux)
+    import Glibc
+#else
+    import Darwin
+#endif
 
 @main
 struct WeatherCommand: ParsableCommand {
